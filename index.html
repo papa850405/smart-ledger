@@ -2,403 +2,1024 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>智慧記帳本</title>
+  <title>智慧記帳</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #0b1120;
+      --surface: #151e32;
+      --surface-2: #1e293b;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --success: #22c55e;
-      --danger: #ef4444;
-      --border: #334155;
+      --border: #26334d;
+      --primary: #38bdf8;
+      --income: #34d399;
+      --expense: #fb7185;
+      --debt: #f59e0b;
+      --safe-top: env(safe-area-inset-top, 16px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, select { user-select: auto; }
     body {
       margin: 0;
-      padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", sans-serif;
+      padding-top: calc(var(--safe-top) + 8px);
+      padding-bottom: calc(84px + var(--safe-bottom));
     }
-    .container { max-width: 520px; margin: 0 auto; }
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
+    .app { max-width: 520px; margin: 0 auto; padding: 0 14px; }
+
+    /* Top Month Header */
+    .month-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 4px 10px;
     }
-    .stat {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      text-align: center;
+    .month-btn {
+      width: 36px; height: 36px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-size: 18px; cursor: pointer;
     }
-    .stat-label { font-size: 12px; color: var(--muted); }
-    .stat-val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+    .month-title { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; text-align: center; cursor: pointer; }
+    .month-sub { font-size: 11px; color: var(--muted); text-align: center; margin-top: 2px; }
+
+    /* Summary & Budget Card */
+    .summary-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .sum-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 8px; text-align: center;
+    }
+    .sum-label { font-size: 11px; color: var(--muted); }
+    .sum-val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+
+    .budget-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; margin-bottom: 6px; }
+    .budget-bar-bg { height: 9px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+    .budget-bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s; }
+
+    /* Cards */
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; margin-bottom: 12px;
     }
-    .row { display: flex; gap: 8px; margin-bottom: 10px; }
-    .row > * { flex: 1; }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    input, select {
-      width: 100%;
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 15px;
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-size: 14px; font-weight: 700;
     }
-    .expr-box {
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 20px;
-      font-weight: 700;
-      text-align: right;
-      min-height: 46px;
-      margin-bottom: 10px;
-      word-break: break-all;
+    .pill-btn {
+      background: var(--surface-2); color: var(--primary); border: none;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .calc-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
+
+    /* Calendar Grid */
+    .weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 6px;
     }
-    button {
-      padding: 12px;
-      border-radius: 10px;
-      border: none;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      background: #334155;
-      color: var(--text);
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-cell {
+      min-height: 46px; border-radius: 10px; padding: 4px 2px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      cursor: pointer; border: 1px solid transparent; transition: 0.15s;
     }
-    button.op { background: #0284c7; }
-    button.eq { background: var(--success); color: #052e16; }
-    button.clr { background: #475569; }
-    button.save {
-      width: 100%;
-      background: var(--accent);
-      color: #082f49;
-      padding: 13px;
-      font-size: 16px;
+    .cal-cell.empty { cursor: default; }
+    .cal-cell.today { border-color: var(--primary); }
+    .cal-cell.selected { background: rgba(56, 189, 248, 0.2); border-color: var(--primary); }
+    .cal-day { font-size: 13px; font-weight: 600; }
+    .cal-amt { font-size: 9px; margin-top: 2px; color: var(--expense); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cal-amt.pos { color: var(--income); }
+
+    /* Transaction List */
+    .tx-group-date {
+      font-size: 12px; color: var(--muted); padding: 8px 2px 4px;
+      display: flex; justify-content: space-between;
     }
     .tx-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px;
     }
     .tx-item:last-child { border-bottom: none; }
-    .tx-sub { font-size: 12px; color: var(--muted); }
-    .amt-exp { color: var(--danger); font-weight: 700; }
-    .amt-inc { color: var(--success); font-weight: 700; }
-    .shortcut-tip { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .tx-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .tx-icon {
+      width: 38px; height: 38px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0; background: var(--surface-2);
+    }
+    .tx-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .tx-right { text-align: right; flex-shrink: 0; }
+    .tx-amt { font-size: 15px; font-weight: 700; }
+    .tx-del {
+      background: none; border: none; color: var(--muted); font-size: 11px;
+      padding: 2px 0 0; cursor: pointer;
+    }
+    .badge {
+      display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 6px;
+      background: var(--surface-2); color: var(--primary); margin-left: 4px;
+    }
+    .badge.rec { color: #fbbf24; }
+
+    /* Donut Chart */
+    .chart-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 0 16px; }
+    .donut {
+      width: 170px; height: 170px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--surface-2);
+    }
+    .donut-hole {
+      width: 112px; height: 112px; border-radius: 50%; background: var(--surface);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center;
+    }
+    .rank-row { margin-bottom: 12px; }
+    .rank-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .bar-bg { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+
+    /* Asset Hero Card & Recurring List */
+    .net-card {
+      background: linear-gradient(135deg, #0369a1, #1e293b);
+      border-radius: 18px; padding: 18px; margin-bottom: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .net-label { font-size: 12px; color: #bae6fd; }
+    .net-val { font-size: 28px; font-weight: 800; margin: 4px 0 12px; }
+    .net-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .net-sub { background: rgba(15, 23, 42, 0.45); border-radius: 12px; padding: 10px; }
+
+    .rec-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .rec-item:last-child { border-bottom: none; }
+
+    /* Form Controls */
+    .row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .row > * { flex: 1; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font-size: 14px;
+    }
+    .btn-primary {
+      width: 100%; padding: 11px; border: none; border-radius: 12px;
+      background: var(--primary); color: #082f49; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-secondary {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Bottom Navigation Bar */
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 8px 16px calc(8px + var(--safe-bottom));
+      display: flex; justify-content: space-around; align-items: center; z-index: 20;
+    }
+    .tab-btn {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 600; cursor: pointer; min-width: 60px;
+    }
+    .tab-btn.active { color: var(--primary); }
+    .tab-icon { font-size: 20px; line-height: 1; }
+    .fab {
+      width: 52px; height: 52px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #fff; font-size: 28px; font-weight: 600;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.4);
+      cursor: pointer; margin-top: -18px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Bottom Sheet Add Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+      background: var(--surface); border-top-left-radius: 22px; border-top-right-radius: 22px;
+      border-top: 1px solid var(--border);
+      padding: 14px 14px calc(16px + var(--safe-bottom));
+    }
+    .sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .seg {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      background: var(--bg); padding: 4px; border-radius: 12px; flex: 1; margin-right: 10px;
+    }
+    .seg button {
+      border: none; background: none; color: var(--muted); padding: 7px 4px;
+      border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .seg button.active { background: var(--surface-2); color: var(--text); }
+    .close-x {
+      width: 32px; height: 32px; border-radius: 50%; border: none;
+      background: var(--surface-2); color: var(--text); font-size: 16px; cursor: pointer;
+    }
+
+    /* Category & Subcategory Grids */
+    .cat-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px;
+    }
+    .cat-chip {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .cat-chip.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.16); color: var(--text); }
+    .cat-chip span { font-size: 17px; }
+
+    .subcat-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .subcat-chip {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; color: var(--muted); cursor: pointer;
+    }
+    .subcat-chip.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.18); color: var(--text); font-weight: 700; }
+
+    /* Calculator */
+    .expr-box {
+      background: #020617; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; font-size: 24px; font-weight: 700; text-align: right;
+      min-height: 48px; margin-bottom: 8px; word-break: break-all; color: var(--primary);
+    }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .calc-btn {
+      padding: 12px 0; border-radius: 11px; border: none;
+      background: var(--surface-2); color: var(--text);
+      font-size: 17px; font-weight: 700; cursor: pointer;
+    }
+    .calc-btn.op { background: #0c4a6e; color: #7dd3fc; }
+    .calc-btn.clr { background: #334155; }
+    .calc-btn.ok { background: var(--primary); color: #082f49; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+    .empty-tip { text-align: center; color: var(--muted); font-size: 13px; padding: 16px 0; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="summary">
-      <div class="stat">
-        <div class="stat-label">銀行資產</div>
-        <div class="stat-val" id="bankTotal" style="color:var(--success)">$0</div>
+  <div class="app">
+    <!-- Month Switcher -->
+    <div class="month-bar" id="monthBar">
+      <button class="month-btn" onclick="changeMonth(-1)">‹</button>
+      <div onclick="clearSelectedDate()">
+        <div class="month-title" id="monthLabel">2026年12月</div>
+        <div class="month-sub" id="filterSub">點擊日期篩選・點此看整月</div>
       </div>
-      <div class="stat">
-        <div class="stat-label">負債金額</div>
-        <div class="stat-val" id="debtTotal" style="color:var(--danger)">$0</div>
+      <button class="month-btn" onclick="changeMonth(1)">›</button>
+    </div>
+
+    <!-- VIEW 1: LEDGER & CALENDAR -->
+    <div id="view-ledger" class="view active">
+      <div class="summary-strip">
+        <div class="sum-box">
+          <div class="sum-label">本月支出</div>
+          <div class="sum-val" id="mExp" style="color:var(--expense)">$0</div>
+        </div>
+        <div class="sum-box">
+          <div class="sum-label">本月收入</div>
+          <div class="sum-val" id="mInc" style="color:var(--income)">$0</div>
+        </div>
+        <div class="sum-box">
+          <div class="sum-label">本月結餘</div>
+          <div class="sum-val" id="mBal" style="color:var(--primary)">$0</div>
+        </div>
       </div>
-      <div class="stat">
-        <div class="stat-label">淨資產</div>
-        <div class="stat-val" id="netWorth" style="color:var(--accent)">$0</div>
+
+      <div class="card" style="padding:12px 14px;">
+        <div class="budget-top">
+          <span id="budgetSummaryText" style="font-weight:700;">每月預算：已用 $0 / $30,000</span>
+          <span id="budgetRemainText" style="color:var(--income);font-weight:600;">剩餘 $30,000</span>
+        </div>
+        <div class="budget-bar-bg">
+          <div class="budget-bar-fill" id="budgetBar" style="width:0%;background:var(--primary);"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="weekdays">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span id="listTitle">本月明細</span>
+          <button class="pill-btn" id="showAllBtn" style="display:none;" onclick="clearSelectedDate()">看整月</button>
+        </div>
+        <div id="txList"></div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="row">
-        <div>
-          <label>收支/帳戶類型</label>
-          <select id="txType">
-            <option value="expense">支出</option>
-            <option value="income">收入</option>
-            <option value="bank">銀行存入/餘額調整</option>
-            <option value="debt">新增/調整負債</option>
-          </select>
+    <!-- VIEW 2: CHARTS -->
+    <div id="view-chart" class="view">
+      <div class="card">
+        <div class="card-header"><span>本月支出結構（主分類）</span></div>
+        <div class="chart-wrap">
+          <div class="donut" id="donutChart">
+            <div class="donut-hole">
+              <div style="font-size:11px;color:var(--muted);">總支出</div>
+              <div id="donutTotal" style="font-size:17px;font-weight:800;margin-top:2px;">$0</div>
+            </div>
+          </div>
         </div>
-        <div>
-          <label>分類</label>
-          <select id="category">
-            <option value="食">食</option>
-            <option value="衣">衣</option>
-            <option value="住">住</option>
-            <option value="行">行</option>
-            <option value="育">育</option>
-            <option value="樂">樂</option>
-            <option value="銀行">銀行</option>
-            <option value="負債">負債</option>
-          </select>
+        <div id="chartRanks"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: ASSETS, BUDGET, RECURRING & INVOICE -->
+    <div id="view-assets" class="view">
+      <div class="net-card">
+        <div class="net-label">總淨資產（銀行資產 − 負債）</div>
+        <div class="net-val" id="netWorth">$0</div>
+        <div class="net-grid">
+          <div class="net-sub">
+            <div class="sum-label">銀行資產</div>
+            <div class="sum-val" id="bankTotal" style="color:var(--income)">$0</div>
+          </div>
+          <div class="net-sub">
+            <div class="sum-label">負債總額</div>
+            <div class="sum-val" id="debtTotal" style="color:var(--debt)">$0</div>
+          </div>
         </div>
       </div>
 
-      <div class="row">
-        <div>
-          <label>商家 / 項目名稱</label>
-          <input id="merchant" type="text" placeholder="例如：午餐、信用卡帳單、房貸" />
-        </div>
-        <div>
-          <label>來源 / 帳戶</label>
-          <input id="account" type="text" value="手動/載具" />
+      <div class="card">
+        <div class="card-header"><span>自訂每月預算上限</span></div>
+        <div class="row" style="margin-bottom:0;">
+          <input id="budgetInput" type="number" min="0" step="100" placeholder="例如：30000" />
+          <button class="btn-primary" style="flex:0 0 92px;" onclick="saveBudget()">儲存預算</button>
         </div>
       </div>
 
-      <label>計算機算式（支援 + - × ÷）</label>
+      <div class="card">
+        <div class="card-header"><span>每月固定支出（自動按月入帳）</span></div>
+        <div class="row">
+          <div><label>項目名稱</label><input id="recName" placeholder="例如：房租、Netflix" /></div>
+          <div><label>每月金額</label><input id="recAmt" type="number" min="1" placeholder="15000" /></div>
+        </div>
+        <div class="row">
+          <div>
+            <label>主分類</label>
+            <select id="recCat" onchange="syncRecSubcatOptions()">
+              <option value="食">食</option><option value="衣">衣</option><option value="住">住</option>
+              <option value="行">行</option><option value="育">育</option><option value="樂">樂</option>
+            </select>
+          </div>
+          <div><label>子分類</label><select id="recSubcat"></select></div>
+          <div><label>扣款日(1-28)</label><input id="recDay" type="number" min="1" max="28" value="1" /></div>
+        </div>
+        <button class="btn-primary" onclick="addRecurring()">新增固定支出規則</button>
+        <div id="recList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span>電子發票載具匯入（自動去重）</span></div>
+        <div class="row">
+          <div><label>發票號碼</label><input id="invNo" placeholder="AB-12345678" /></div>
+          <div><label>金額</label><input id="invAmt" type="number" step="0.01" placeholder="150" /></div>
+        </div>
+        <div class="row">
+          <div><label>商家</label><input id="invMerchant" placeholder="全聯福利中心" /></div>
+          <div><label>日期</label><input id="invDate" type="date" /></div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <label>品項摘要（選填）</label>
+          <input id="invItems" placeholder="例如：鮮乳, 燕麥片" />
+        </div>
+        <button class="btn-primary" onclick="importInvoice()">匯入發票並比對去重</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span>資料備份與後端同步</span></div>
+        <div class="row">
+          <input id="apiBase" placeholder="選填：後端 API 網址 (https://...)" />
+          <button class="btn-secondary" style="flex:0 0 88px;" onclick="saveApiBase()">儲存</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn-secondary" onclick="exportCSV()">匯出 CSV 備份</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Tab Bar -->
+  <div class="tabbar">
+    <button class="tab-btn active" id="tab-ledger" onclick="switchTab('ledger')">
+      <span class="tab-icon">📅</span><span>帳本</span>
+    </button>
+    <button class="tab-btn" id="tab-chart" onclick="switchTab('chart')">
+      <span class="tab-icon">📊</span><span>圖表</span>
+    </button>
+    <button class="fab" onclick="openSheet()" aria-label="新增記帳">＋</button>
+    <button class="tab-btn" id="tab-assets" onclick="switchTab('assets')">
+      <span class="tab-icon">🏦</span><span>資產</span>
+    </button>
+  </div>
+
+  <!-- Bottom Sheet: Add Transaction -->
+  <div class="modal-backdrop" id="sheetModal" onclick="if(event.target===this) closeSheet()">
+    <div class="sheet">
+      <div class="sheet-top">
+        <div class="seg" id="typeSeg">
+          <button type="button" class="active" data-type="expense" onclick="setTxType('expense')">支出</button>
+          <button type="button" data-type="income" onclick="setTxType('income')">收入</button>
+          <button type="button" data-type="bank" onclick="setTxType('bank')">銀行</button>
+          <button type="button" data-type="debt" onclick="setTxType('debt')">負債</button>
+        </div>
+        <button class="close-x" onclick="closeSheet()">✕</button>
+      </div>
+
+      <div class="cat-grid" id="catGrid"></div>
+      <div class="subcat-wrap" id="subcatGrid"></div>
+
+      <div class="row">
+        <div><label>日期</label><input id="txDate" type="date" /></div>
+        <div><label>帳戶 / 卡片</label><input id="account" value="現金 / 信用卡" /></div>
+      </div>
+      <div style="margin-bottom:8px;">
+        <label>商家 / 備註</label>
+        <input id="merchant" placeholder="例如：午餐、永豐2506、房貸" />
+      </div>
+
       <div class="expr-box" id="exprDisplay">0</div>
-
       <div class="calc-grid">
-        <button type="button" class="clr" onclick="clearExpr()">C</button>
-        <button type="button" class="clr" onclick="backspace()">⌫</button>
-        <button type="button" class="op" onclick="appendToken('/')">÷</button>
-        <button type="button" class="op" onclick="appendToken('*')">×</button>
+        <button class="calc-btn clr" onclick="clearExpr()">C</button>
+        <button class="calc-btn clr" onclick="backspace()">⌫</button>
+        <button class="calc-btn op" onclick="appendToken('/')">÷</button>
+        <button class="calc-btn op" onclick="appendToken('*')">×</button>
 
-        <button type="button" onclick="appendToken('7')">7</button>
-        <button type="button" onclick="appendToken('8')">8</button>
-        <button type="button" onclick="appendToken('9')">9</button>
-        <button type="button" class="op" onclick="appendToken('-')">-</button>
+        <button class="calc-btn" onclick="appendToken('7')">7</button>
+        <button class="calc-btn" onclick="appendToken('8')">8</button>
+        <button class="calc-btn" onclick="appendToken('9')">9</button>
+        <button class="calc-btn op" onclick="appendToken('-')">-</button>
 
-        <button type="button" onclick="appendToken('4')">4</button>
-        <button type="button" onclick="appendToken('5')">5</button>
-        <button type="button" onclick="appendToken('6')">6</button>
-        <button type="button" class="op" onclick="appendToken('+')">+</button>
+        <button class="calc-btn" onclick="appendToken('4')">4</button>
+        <button class="calc-btn" onclick="appendToken('5')">5</button>
+        <button class="calc-btn" onclick="appendToken('6')">6</button>
+        <button class="calc-btn op" onclick="appendToken('+')">+</button>
 
-        <button type="button" onclick="appendToken('1')">1</button>
-        <button type="button" onclick="appendToken('2')">2</button>
-        <button type="button" onclick="appendToken('3')">3</button>
-        <button type="button" class="eq" onclick="evalAndShow()">=</button>
+        <button class="calc-btn" onclick="appendToken('1')">1</button>
+        <button class="calc-btn" onclick="appendToken('2')">2</button>
+        <button class="calc-btn" onclick="appendToken('3')">3</button>
+        <button class="calc-btn op" onclick="evalAndShow()">=</button>
 
-        <button type="button" style="grid-column: span 2;" onclick="appendToken('0')">0</button>
-        <button type="button" onclick="appendToken('.')">.</button>
-        <button type="button" class="clr" onclick="appendToken('(')">()</button>
+        <button class="calc-btn" onclick="appendToken('0')">0</button>
+        <button class="calc-btn" onclick="appendToken('.')">.</button>
+        <button class="calc-btn ok" style="grid-column: span 2;" onclick="saveTransaction()">完成記帳</button>
       </div>
-
-      <button type="button" class="save" onclick="saveTransaction()">計算並儲存紀錄</button>
-    </div>
-
-    <div class="card">
-      <div style="font-weight:700; margin-bottom:8px;">近期明細</div>
-      <div id="txList"></div>
-    </div>
-
-    <div class="card shortcut-tip">
-      <strong>iOS 捷徑串接格式：</strong><br/>
-      在「捷徑」中使用「打開 URL」，填入：<br/>
-      <code>https://你的網址/index.html?amount=金額&merchant=商家&category=食&type=expense&account=ApplePay</code>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "eason_smart_ledger_v1";
-    let expr = "";
-    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const STORAGE_KEY = "eason_smart_ledger_v2";
+    const BUDGET_KEY = "eason_smart_ledger_budget";
+    const REC_KEY = "eason_smart_ledger_recurring";
+    const API_KEY = "eason_smart_ledger_api";
 
-    // 安全算式解析器（Shunting-yard + RPN，不使用 eval）
+    const CATS = [
+      { name: "食", icon: "🍜", color: "#fb7185", subs: ["早餐", "午餐", "晚餐", "飲料/咖啡", "外食/超商", "其他"] },
+      { name: "衣", icon: "👕", color: "#c084fc", subs: ["上衣/褲裝", "外套", "鞋襪", "配件/飾品", "其他"] },
+      { name: "住", icon: "🏠", color: "#38bdf8", subs: ["房租/房貸", "水電瓦斯", "管理費", "日用品/家電", "其他"] },
+      { name: "行", icon: "🚗", color: "#fbbf24", subs: ["加油", "停車費", "大眾運輸", "保養/維修", "其他"] },
+      { name: "育", icon: "📚", color: "#34d399", subs: ["書籍/文具", "課程/進修", "訂閱/軟體", "其他"] },
+      { name: "樂", icon: "🎮", color: "#f472b6", subs: ["旅遊/住宿", "娛樂/遊戲", "聚餐/約會", "影音訂閱", "其他"] },
+      { name: "銀行", icon: "🏦", color: "#22c55e", subs: ["活存/薪轉", "定存/投資", "轉帳", "其他"] },
+      { name: "負債", icon: "💳", color: "#f97316", subs: ["信用卡帳單", "貸款本金", "分期", "其他"] }
+    ];
+
+    const now = new Date();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();
+    let selectedDate = null;
+    let currentTab = "ledger";
+    let currentType = "expense";
+    let currentCategory = "食";
+    let currentSubcategory = "午餐";
+    let expr = "";
+
+    let monthlyBudget = Number(localStorage.getItem(BUDGET_KEY) || 30000);
+    let recurringRules = JSON.parse(localStorage.getItem(REC_KEY) || "[]");
+    let apiBase = localStorage.getItem(API_KEY) || "";
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function toYMD(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+    function getCatMeta(name) { return CATS.find(c => c.name === name) || { name, icon: "🧾", color: "#94a3b8", subs: ["一般"] }; }
+
+    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").map(r => {
+      if (!r.dateStr) {
+        const p = r.isoDate ? new Date(r.isoDate) : new Date(r.id || Date.now());
+        r.dateStr = isNaN(p) ? toYMD(new Date()) : toYMD(p);
+      }
+      if (!r.subcategory) r.subcategory = getCatMeta(r.category).subs[0] || "一般";
+      return r;
+    });
+
+    function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
+    function persistRecurring() { localStorage.setItem(REC_KEY, JSON.stringify(recurringRules)); }
+
+    // 自動產生固定支出（針對檢視中的年月，只產生已到扣款日且尚未產生的項目）
+    function applyRecurringForViewMonth() {
+      if (!recurringRules.length) return false;
+      const ymPrefix = `${viewYear}-${pad(viewMonth + 1)}`;
+      const realTodayYMD = toYMD(new Date());
+      let added = false;
+
+      for (const rule of recurringRules) {
+        const day = Math.min(28, Math.max(1, Number(rule.day) || 1));
+        const txYMD = `${ymPrefix}-${pad(day)}`;
+        // 僅在該日期已到（小於等於今天）時自動入帳
+        if (txYMD > realTodayYMD) continue;
+
+        const alreadyExists = records.some(r => r.recurringId === rule.id && (r.dateStr || "").startsWith(ymPrefix));
+        if (!alreadyExists) {
+          records.unshift({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            recurringId: rule.id,
+            dateStr: txYMD,
+            type: "expense",
+            category: rule.category,
+            subcategory: rule.subcategory || getCatMeta(rule.category).subs[0],
+            merchant: rule.name,
+            account: "固定支出",
+            amount: Number(rule.amount),
+            source: "RECURRING",
+            cardReconciled: true
+          });
+          added = true;
+        }
+      }
+      if (added) persistLocal();
+      return added;
+    }
+
     function safeCalc(raw) {
       const cleaned = String(raw || "").replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");
       if (!cleaned) return 0;
-      if (!/^[0-9+\-*/().]+$/.test(cleaned)) throw new Error("無效字元");
-
+      if (!/^[0-9+\-*/().]+$/.test(cleaned)) throw new Error("算式含無效字元");
       const tokens = [];
       let numBuf = "";
       for (let i = 0; i < cleaned.length; i++) {
         const ch = cleaned[i];
-        if (/[0-9.]/.test(ch)) {
-          numBuf += ch;
-        } else {
-          if (numBuf) {
-            tokens.push(parseFloat(numBuf));
-            numBuf = "";
-          }
-          // 處理負號（開頭或左括號/運算子後）
-          if (ch === "-" && (i === 0 || "+-*/(".includes(cleaned[i - 1]))) {
-            tokens.push("u-");
-          } else {
-            tokens.push(ch);
-          }
+        if (/[0-9.]/.test(ch)) numBuf += ch;
+        else {
+          if (numBuf) { tokens.push(parseFloat(numBuf)); numBuf = ""; }
+          if (ch === "-" && (i === 0 || "+-*/(".includes(cleaned[i - 1]))) tokens.push("u-");
+          else tokens.push(ch);
         }
       }
       if (numBuf) tokens.push(parseFloat(numBuf));
-
       const prec = { "u-": 3, "*": 2, "/": 2, "+": 1, "-": 1 };
-      const rightAssoc = { "u-": true };
-      const output = [];
-      const ops = [];
-
+      const out = [], ops = [];
       for (const t of tokens) {
-        if (typeof t === "number") {
-          output.push(t);
-        } else if (t === "(") {
-          ops.push(t);
-        } else if (t === ")") {
-          while (ops.length && ops[ops.length - 1] !== "(") output.push(ops.pop());
+        if (typeof t === "number") out.push(t);
+        else if (t === "(") ops.push(t);
+        else if (t === ")") {
+          while (ops.length && ops[ops.length - 1] !== "(") out.push(ops.pop());
           if (!ops.length) throw new Error("括號不匹配");
           ops.pop();
         } else {
           while (ops.length && ops[ops.length - 1] !== "(") {
             const top = ops[ops.length - 1];
-            if (prec[top] > prec[t] || (prec[top] === prec[t] && !rightAssoc[t])) {
-              output.push(ops.pop());
-            } else break;
+            if (prec[top] > prec[t] || (prec[top] === prec[t] && t !== "u-")) out.push(ops.pop());
+            else break;
           }
           ops.push(t);
         }
       }
-      while (ops.length) {
-        const top = ops.pop();
-        if (top === "(") throw new Error("括號不匹配");
-        output.push(top);
-      }
-
-      const stack = [];
-      for (const item of output) {
-        if (typeof item === "number") {
-          stack.push(item);
-        } else if (item === "u-") {
-          stack.push(-stack.pop());
-        } else {
-          const b = stack.pop();
-          const a = stack.pop();
-          if (item === "+") stack.push(a + b);
-          if (item === "-") stack.push(a - b);
-          if (item === "*") stack.push(a * b);
+      while (ops.length) out.push(ops.pop());
+      const st = [];
+      for (const item of out) {
+        if (typeof item === "number") st.push(item);
+        else if (item === "u-") st.push(-st.pop());
+        else {
+          const b = st.pop(), a = st.pop();
+          if (item === "+") st.push(a + b);
+          if (item === "-") st.push(a - b);
+          if (item === "*") st.push(a * b);
           if (item === "/") {
             if (b === 0) throw new Error("除數不可為 0");
-            stack.push(a / b);
+            st.push(a / b);
           }
         }
       }
-      const res = stack[0];
+      const res = st[0];
       if (!Number.isFinite(res)) throw new Error("計算錯誤");
       return Math.round(res * 100) / 100;
     }
 
-    function updateExprDisplay() {
-      document.getElementById("exprDisplay").textContent = expr || "0";
-    }
-
-    function appendToken(tok) {
-      if (tok === "()") {
-        const openCount = (expr.match(/\(/g) || []).length;
-        const closeCount = (expr.match(/\)/g) || []).length;
-        expr += openCount > closeCount ? ")" : "(";
-      } else {
-        expr += tok;
-      }
-      updateExprDisplay();
-    }
-
-    function backspace() {
-      expr = expr.slice(0, -1);
-      updateExprDisplay();
-    }
-
-    function clearExpr() {
-      expr = "";
-      updateExprDisplay();
-    }
-
+    function updateExpr() { document.getElementById("exprDisplay").textContent = expr || "0"; }
+    function appendToken(t) { expr += t; updateExpr(); }
+    function backspace() { expr = expr.slice(0, -1); updateExpr(); }
+    function clearExpr() { expr = ""; updateExpr(); }
     function evalAndShow() {
-      try {
-        const val = safeCalc(expr);
-        expr = String(val);
-        updateExprDisplay();
-        return val;
-      } catch (e) {
-        alert(e.message);
-        return null;
-      }
+      try { const v = safeCalc(expr); expr = String(v); updateExpr(); return v; }
+      catch (e) { alert(e.message); return null; }
     }
 
-    function saveTransaction() {
+    function switchTab(tab) {
+      currentTab = tab;
+      ["ledger", "chart", "assets"].forEach(k => {
+        document.getElementById(`view-${k}`).classList.toggle("active", k === tab);
+        document.getElementById(`tab-${k}`).classList.toggle("active", k === tab);
+      });
+      document.getElementById("monthBar").style.display = tab === "assets" ? "none" : "flex";
+      renderAll();
+    }
+
+    function changeMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      selectedDate = null;
+      applyRecurringForViewMonth();
+      renderAll();
+    }
+
+    function selectDate(ymd) { selectedDate = selectedDate === ymd ? null : ymd; renderAll(); }
+    function clearSelectedDate() { selectedDate = null; renderAll(); }
+
+    function setTxType(t) {
+      currentType = t;
+      document.querySelectorAll("#typeSeg button").forEach(b => b.classList.toggle("active", b.dataset.type === t));
+      if (t === "bank") pickCat("銀行");
+      else if (t === "debt") pickCat("負債");
+      else if (currentCategory === "銀行" || currentCategory === "負債") pickCat("食");
+      else renderCatGrid();
+    }
+
+    function renderCatGrid() {
+      document.getElementById("catGrid").innerHTML = CATS.map(c => `
+        <button type="button" class="cat-chip ${c.name === currentCategory ? "active" : ""}" onclick="pickCat('${c.name}')">
+          <span>${c.icon}</span>${c.name}
+        </button>
+      `).join("");
+      renderSubcatGrid();
+    }
+
+    function renderSubcatGrid() {
+      const subs = getCatMeta(currentCategory).subs;
+      if (!subs.includes(currentSubcategory)) currentSubcategory = subs[0];
+      document.getElementById("subcatGrid").innerHTML = subs.map(s => `
+        <button type="button" class="subcat-chip ${s === currentSubcategory ? "active" : ""}" onclick="pickSubcat('${s}')">${s}</button>
+      `).join("");
+    }
+
+    function pickCat(name) {
+      currentCategory = name;
+      currentSubcategory = getCatMeta(name).subs[0] || "一般";
+      if (name === "銀行" && currentType !== "bank") setTxType("bank");
+      else if (name === "負債" && currentType !== "debt") setTxType("debt");
+      renderCatGrid();
+    }
+
+    function pickSubcat(sub) {
+      currentSubcategory = sub;
+      renderSubcatGrid();
+    }
+
+    function openSheet() {
+      document.getElementById("txDate").value = selectedDate || toYMD(new Date());
+      renderCatGrid();
+      updateExpr();
+      document.getElementById("sheetModal").classList.add("open");
+    }
+    function closeSheet() { document.getElementById("sheetModal").classList.remove("open"); }
+
+    async function saveTransaction(silent = false, txRef = "") {
       const val = evalAndShow();
-      if (val === null || val === 0) return alert("請輸入有效金額或算式");
-
-      const type = document.getElementById("txType").value;
-      const category = document.getElementById("category").value;
-      const merchant = document.getElementById("merchant").value.trim() || category;
+      if (val === null || val === 0) {
+        if (!silent) alert("請輸入有效金額");
+        return;
+      }
+      const dateStr = document.getElementById("txDate").value || toYMD(new Date());
+      const merchant = document.getElementById("merchant").value.trim() || currentSubcategory || currentCategory;
       const account = document.getElementById("account").value.trim() || "一般帳戶";
+      const amt = Math.abs(val);
 
-      const item = {
-        id: Date.now(),
-        date: new Date().toLocaleString("zh-TW", { hour12: false }),
-        type,
-        category,
-        merchant,
-        account,
-        amount: Math.abs(val)
-      };
+      const isDup = records.some(r => {
+        if (txRef && r.txRef && r.txRef === txRef) return true;
+        return silent && r.dateStr === dateStr && Math.abs(r.amount - amt) < 0.01 && r.merchant === merchant && r.account === account;
+      });
+      if (isDup) { clearExpr(); closeSheet(); return; }
 
-      records.unshift(item);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      const invMatch = records.find(r => r.dateStr === dateStr && Math.abs(r.amount - amt) < 0.01 && r.invoiceNumber && !r.cardReconciled);
+      if (invMatch) {
+        invMatch.account = account;
+        invMatch.txRef = txRef || invMatch.txRef;
+        invMatch.cardReconciled = true;
+        invMatch.source = `${invMatch.source || "發票"}+通知`;
+      } else {
+        records.unshift({
+          id: Date.now(),
+          txRef: txRef || null,
+          dateStr,
+          type: currentType,
+          category: currentCategory,
+          subcategory: currentSubcategory,
+          merchant,
+          account,
+          amount: amt,
+          source: silent ? "SHORTCUT" : "MANUAL",
+          cardReconciled: true
+        });
+      }
+
+      persistLocal();
       document.getElementById("merchant").value = "";
       clearExpr();
-      render();
+      closeSheet();
+      renderAll();
     }
 
-    function render() {
-      let bank = 0, debt = 0, inc = 0, exp = 0;
-      for (const r of records) {
-        if (r.type === "bank" || r.category === "銀行") bank += r.amount;
-        else if (r.type === "debt" || r.category === "負債") debt += r.amount;
-        else if (r.type === "income") { inc += r.amount; bank += r.amount; }
-        else { exp += r.amount; }
-      }
-      const net = bank - debt;
-      document.getElementById("bankTotal").textContent = `$${bank.toLocaleString()}`;
-      document.getElementById("debtTotal").textContent = `$${debt.toLocaleString()}`;
-      document.getElementById("netWorth").textContent = `$${net.toLocaleString()}`;
+    function deleteTx(id) {
+      if (!confirm("確定刪除這筆紀錄？")) return;
+      records = records.filter(r => r.id !== id);
+      persistLocal();
+      renderAll();
+    }
 
+    function saveBudget() {
+      const v = Number(document.getElementById("budgetInput").value);
+      if (isNaN(v) || v < 0) return alert("請輸入有效的預算金額");
+      monthlyBudget = v;
+      localStorage.setItem(BUDGET_KEY, String(monthlyBudget));
+      alert(`已設定每月預算為 $${monthlyBudget.toLocaleString()}`);
+      renderAll();
+    }
+
+    function syncRecSubcatOptions() {
+      const cat = document.getElementById("recCat").value;
+      const sel = document.getElementById("recSubcat");
+      sel.innerHTML = getCatMeta(cat).subs.map(s => `<option value="${s}">${s}</option>`).join("");
+    }
+
+    function addRecurring() {
+      const name = document.getElementById("recName").value.trim();
+      const amount = Number(document.getElementById("recAmt").value);
+      const category = document.getElementById("recCat").value;
+      const subcategory = document.getElementById("recSubcat").value;
+      const day = Math.min(28, Math.max(1, Number(document.getElementById("recDay").value) || 1));
+      if (!name || !amount || amount <= 0) return alert("請填寫固定支出名稱與金額");
+
+      recurringRules.push({ id: Date.now(), name, amount, category, subcategory, day });
+      persistRecurring();
+      document.getElementById("recName").value = "";
+      document.getElementById("recAmt").value = "";
+      applyRecurringForViewMonth();
+      renderAll();
+    }
+
+    function deleteRecurring(id) {
+      recurringRules = recurringRules.filter(r => r.id !== id);
+      persistRecurring();
+      renderAll();
+    }
+
+    function importInvoice() {
+      const invNo = document.getElementById("invNo").value.trim();
+      const amt = Math.abs(parseFloat(document.getElementById("invAmt").value || "0"));
+      const merchant = document.getElementById("invMerchant").value.trim() || "雲端發票";
+      const dateStr = document.getElementById("invDate").value || toYMD(new Date());
+      const itemsText = document.getElementById("invItems").value.trim();
+      if (!invNo || !amt) return alert("請填寫發票號碼與金額");
+
+      const existing = records.find(r => r.invoiceNumber === invNo);
+      if (existing) {
+        existing.merchant = merchant;
+        existing.itemsText = itemsText;
+      } else {
+        const dupExp = records.find(r => !r.invoiceNumber && r.type === "expense" && r.dateStr === dateStr && Math.abs(r.amount - amt) < 0.01);
+        if (dupExp) {
+          dupExp.invoiceNumber = invNo;
+          dupExp.merchant = merchant;
+          dupExp.itemsText = itemsText;
+          dupExp.source = `${dupExp.source || "消費"}+發票`;
+        } else {
+          records.unshift({
+            id: Date.now(),
+            dateStr,
+            type: "expense",
+            category: "食",
+            subcategory: "外食/超商",
+            merchant,
+            account: "發票載具",
+            amount: amt,
+            invoiceNumber: invNo,
+            itemsText,
+            source: "EINVOICE",
+            cardReconciled: false
+          });
+        }
+      }
+      persistLocal();
+      ["invNo", "invAmt", "invMerchant", "invItems"].forEach(id => document.getElementById(id).value = "");
+      alert("已匯入發票並完成去重檢查");
+      renderAll();
+    }
+
+    function exportCSV() {
+      const header = ["日期", "類型", "主分類", "子分類", "商家", "帳戶", "金額", "發票號碼", "品項"];
+      const rows = records.map(r => [r.dateStr, r.type, r.category, r.subcategory || "", r.merchant, r.account, r.amount, r.invoiceNumber || "", r.itemsText || ""]);
+      const csv = "\uFEFF" + [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `smart-ledger-${toYMD(new Date())}.csv`;
+      a.click();
+    }
+
+    function saveApiBase() {
+      apiBase = document.getElementById("apiBase").value.trim();
+      localStorage.setItem(API_KEY, apiBase);
+      alert("已儲存後端設定");
+    }
+
+    function getMonthRecords() {
+      const prefix = `${viewYear}-${pad(viewMonth + 1)}`;
+      return records.filter(r => (r.dateStr || "").startsWith(prefix));
+    }
+
+    function renderAll() {
+      document.getElementById("monthLabel").textContent = `${viewYear}年${viewMonth + 1}月`;
+      document.getElementById("filterSub").textContent = selectedDate ? `目前篩選：${selectedDate}（點此看整月）` : "點擊日期篩選・點此看整月";
+      document.getElementById("showAllBtn").style.display = selectedDate ? "inline-block" : "none";
+
+      const mRecs = getMonthRecords();
+      let mExp = 0, mInc = 0;
+      const dailyExp = {}, dailyInc = {};
+      for (const r of mRecs) {
+        if (r.type === "expense") { mExp += r.amount; dailyExp[r.dateStr] = (dailyExp[r.dateStr] || 0) + r.amount; }
+        if (r.type === "income") { mInc += r.amount; dailyInc[r.dateStr] = (dailyInc[r.dateStr] || 0) + r.amount; }
+      }
+      document.getElementById("mExp").textContent = `$${mExp.toLocaleString()}`;
+      document.getElementById("mInc").textContent = `$${mInc.toLocaleString()}`;
+      document.getElementById("mBal").textContent = `$${(mInc - mExp).toLocaleString()}`;
+
+      // Budget bar
+      const remain = monthlyBudget - mExp;
+      const pct = monthlyBudget > 0 ? Math.min(100, (mExp / monthlyBudget) * 100) : 0;
+      document.getElementById("budgetSummaryText").textContent = `每月預算：已用 $${mExp.toLocaleString()} / $${monthlyBudget.toLocaleString()}`;
+      const remEl = document.getElementById("budgetRemainText");
+      remEl.textContent = remain >= 0 ? `剩餘 $${remain.toLocaleString()}` : `超支 $${Math.abs(remain).toLocaleString()}`;
+      remEl.style.color = remain >= 0 ? "var(--income)" : "var(--expense)";
+      const barEl = document.getElementById("budgetBar");
+      barEl.style.width = `${pct}%`;
+      barEl.style.background = remain >= 0 ? (pct > 80 ? "var(--debt)" : "var(--primary)") : "var(--expense)";
+
+      // Calendar
+      const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayYMD = toYMD(new Date());
+      let calHtml = "";
+      for (let i = 0; i < firstDay; i++) calHtml += `<div class="cal-cell empty"></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ymd = `${viewYear}-${pad(viewMonth + 1)}-${pad(d)}`;
+        const exp = dailyExp[ymd] || 0;
+        const inc = dailyInc[ymd] || 0;
+        const cls = ["cal-cell", ymd === todayYMD ? "today" : "", ymd === selectedDate ? "selected" : ""].join(" ");
+        const amtHtml = exp > 0 ? `<div class="cal-amt">-${exp >= 1000 ? (exp/1000).toFixed(1)+"k" : exp}</div>`
+                       : inc > 0 ? `<div class="cal-amt pos">+${inc >= 1000 ? (inc/1000).toFixed(1)+"k" : inc}</div>` : "";
+        calHtml += `<div class="${cls}" onclick="selectDate('${ymd}')"><div class="cal-day">${d}</div>${amtHtml}</div>`;
+      }
+      document.getElementById("calGrid").innerHTML = calHtml;
+
+      // Transaction list
+      const shown = selectedDate ? mRecs.filter(r => r.dateStr === selectedDate) : mRecs;
+      document.getElementById("listTitle").textContent = selectedDate ? `${selectedDate} 明細` : `${viewMonth + 1}月明細（${shown.length} 筆）`;
+      const grouped = {};
+      shown.sort((a, b) => (b.dateStr || "").localeCompare(a.dateStr || "") || b.id - a.id).forEach(r => {
+        (grouped[r.dateStr] = grouped[r.dateStr] || []).push(r);
+      });
       const listEl = document.getElementById("txList");
-      listEl.innerHTML = records.slice(0, 20).map(r => {
-        const isPos = r.type === "income" || r.type === "bank";
-        return `
-          <div class="tx-item">
-            <div>
-              <div><strong>[${r.category}]</strong> ${r.merchant}</div>
-              <div class="tx-sub">${r.account} · ${r.date}</div>
+      const dates = Object.keys(grouped);
+      if (!dates.length) {
+        listEl.innerHTML = `<div class="empty-tip">這段期間還沒有記帳紀錄，點下方「＋」開始記帳</div>`;
+      } else {
+        listEl.innerHTML = dates.map(d => {
+          const dayExp = grouped[d].filter(x => x.type === "expense").reduce((s, x) => s + x.amount, 0);
+          return `
+            <div class="tx-group-date"><span>${d}</span><span>支出 $${dayExp.toLocaleString()}</span></div>
+            ${grouped[d].map(r => {
+              const meta = getCatMeta(r.category);
+              const isPos = r.type === "income" || r.type === "bank";
+              const color = isPos ? "var(--income)" : r.type === "debt" ? "var(--debt)" : "var(--expense)";
+              const inv = r.invoiceNumber ? `<span class="badge">${r.invoiceNumber}</span>` : "";
+              const recBadge = r.source === "RECURRING" ? `<span class="badge rec">固定</span>` : "";
+              const subLabel = r.subcategory ? `${r.category} · ${r.subcategory}` : r.category;
+              return `
+                <div class="tx-item">
+                  <div class="tx-left">
+                    <div class="tx-icon">${meta.icon}</div>
+                    <div style="min-width:0;">
+                      <div class="tx-title">${r.merchant}${inv}${recBadge}</div>
+                      <div class="tx-meta">${subLabel} · ${r.account}${r.itemsText ? " · " + r.itemsText : ""}</div>
+                    </div>
+                  </div>
+                  <div class="tx-right">
+                    <div class="tx-amt" style="color:${color}">${isPos ? "+" : "-"}$${Number(r.amount).toLocaleString()}</div>
+                    <button class="tx-del" onclick="deleteTx(${r.id})">刪除</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          `;
+        }).join("");
+      }
+
+      // Donut Chart
+      const catSums = {};
+      mRecs.filter(r => r.type === "expense").forEach(r => { catSums[r.category] = (catSums[r.category] || 0) + r.amount; });
+      const ranked = Object.entries(catSums).sort((a, b) => b[1] - a[1]);
+      document.getElementById("donutTotal").textContent = `$${mExp.toLocaleString()}`;
+      if (mExp > 0 && ranked.length) {
+        let acc = 0;
+        const stops = ranked.map(([cat, amt]) => {
+          const pct = (amt / mExp) * 100;
+          const start = acc; acc += pct;
+          return `${getCatMeta(cat).color} ${start.toFixed(1)}% ${acc.toFixed(1)}%`;
+        });
+        document.getElementById("donutChart").style.background = `conic-gradient(${stops.join(", ")})`;
+        document.getElementById("chartRanks").innerHTML = ranked.map(([cat, amt]) => {
+          const pct = ((amt / mExp) * 100).toFixed(1);
+          const meta = getCatMeta(cat);
+          return `
+            <div class="rank-row">
+              <div class="rank-top"><span>${meta.icon} ${cat} (${pct}%)</span><strong>$${amt.toLocaleString()}</strong></div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${meta.color};"></div></div>
             </div>
-            <div class="${isPos ? "amt-inc" : "amt-exp"}">
-              ${isPos ? "+" : "-"}$${r.amount.toLocaleString()}
+          `;
+        }).join("");
+      } else {
+        document.getElementById("donutChart").style.background = "var(--surface-2)";
+        document.getElementById("chartRanks").innerHTML = `<div class="empty-tip">本月尚無支出可分析</div>`;
+      }
+
+      // Recurring List in Assets tab
+      const recEl = document.getElementById("recList");
+      if (!recurringRules.length) {
+        recEl.innerHTML = `<div class="empty-tip">尚未設定固定支出規則</div>`;
+      } else {
+        recEl.innerHTML = recurringRules.map(rule => `
+          <div class="rec-item">
+            <div>
+              <strong>${rule.name}</strong>
+              <div class="tx-meta">每月 ${rule.day} 號 · ${rule.category} · ${rule.subcategory || ""}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="color:var(--expense);font-weight:700;">-$${Number(rule.amount).toLocaleString()}</div>
+              <button class="tx-del" onclick="deleteRecurring(${rule.id})">移除</button>
             </div>
           </div>
-        `;
-      }).join("") || `<div class="tx-sub">尚無記帳紀錄</div>`;
+        `).join("");
+      }
+
+      // Net Worth
+      let bank = 0, debt = 0;
+      for (const r of records) {
+        if (r.type === "bank" || r.category === "銀行" || r.type === "income") bank += r.amount;
+        else if (r.type === "debt" || r.category === "負債") debt += r.amount;
+      }
+      document.getElementById("bankTotal").textContent = `$${bank.toLocaleString()}`;
+      document.getElementById("debtTotal").textContent = `$${debt.toLocaleString()}`;
+      document.getElementById("netWorth").textContent = `$${(bank - debt).toLocaleString()}`;
     }
 
-    // 支援 iOS 捷徑透過 URL Query 帶入資料
-    (function initFromQuery() {
+    (async function init() {
+      document.getElementById("apiBase").value = apiBase;
+      document.getElementById("budgetInput").value = monthlyBudget;
+      document.getElementById("invDate").value = toYMD(new Date());
+      document.getElementById("txDate").value = toYMD(new Date());
+      syncRecSubcatOptions();
+
       const params = new URLSearchParams(window.location.search);
       if (params.get("amount")) expr = params.get("amount");
       if (params.get("merchant")) document.getElementById("merchant").value = params.get("merchant");
-      if (params.get("category")) document.getElementById("category").value = params.get("category");
-      if (params.get("type")) document.getElementById("txType").value = params.get("type");
+      if (params.get("category")) currentCategory = params.get("category");
+      if (params.get("subcategory")) currentSubcategory = params.get("subcategory");
+      if (params.get("type")) setTxType(params.get("type"));
       if (params.get("account")) document.getElementById("account").value = params.get("account");
-      updateExprDisplay();
-      render();
+      if (params.get("date")) document.getElementById("txDate").value = params.get("date");
+
+      renderCatGrid();
+      applyRecurringForViewMonth();
+      renderAll();
+
+      const txRef = params.get("ref") || "";
+      if (params.get("autoSave") === "1" && expr) {
+        await saveTransaction(true, txRef);
+      } else if (expr) {
+        openSheet();
+      }
     })();
   </script>
 </body>
