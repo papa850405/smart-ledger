@@ -22,7 +22,7 @@
       --safe-bottom: env(safe-area-inset-bottom, 16px);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-    input, select { user-select: auto; }
+    input, select, textarea { user-select: auto; }
     body {
       margin: 0;
       background: var(--bg);
@@ -100,10 +100,12 @@
     }
     .tx-item {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px;
+      padding: 10px 4px; border-bottom: 1px solid var(--border); gap: 10px;
+      border-radius: 10px; transition: background 0.15s;
     }
+    .tx-item:active { background: rgba(56, 189, 248, 0.08); }
     .tx-item:last-child { border-bottom: none; }
-    .tx-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .tx-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
     .tx-icon {
       width: 38px; height: 38px; border-radius: 12px;
       display: flex; align-items: center; justify-content: center;
@@ -162,11 +164,12 @@
     .row { display: flex; gap: 8px; margin-bottom: 8px; }
     .row > * { flex: 1; }
     label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    input, select {
+    input, select, textarea {
       width: 100%; padding: 9px 10px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--bg);
       color: var(--text); font-size: 14px;
     }
+    textarea { font-family: inherit; resize: vertical; min-height: 76px; font-size: 12px; }
     .btn-primary {
       width: 100%; padding: 11px; border: none; border-radius: 12px;
       background: var(--primary); color: #082f49; font-size: 15px; font-weight: 700; cursor: pointer;
@@ -174,6 +177,10 @@
     .btn-secondary {
       width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 12px;
       background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-danger {
+      width: 100%; padding: 10px; border: 1px solid rgba(251, 113, 133, 0.45); border-radius: 12px;
+      background: rgba(251, 113, 133, 0.14); color: var(--expense); font-size: 13px; font-weight: 700; cursor: pointer;
     }
 
     /* Bottom Navigation Bar */
@@ -200,7 +207,7 @@
       display: flex; align-items: center; justify-content: center;
     }
 
-    /* Bottom Sheet Add Modal */
+    /* Bottom Sheet Add & Edit Modals */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
       display: none; align-items: flex-end; justify-content: center; z-index: 50;
@@ -229,7 +236,7 @@
 
     /* Category & Subcategory Grids */
     .cat-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
     }
     .cat-chip {
       background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
@@ -242,7 +249,7 @@
     .subcat-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .subcat-chip {
       background: var(--bg); border: 1px solid var(--border); border-radius: 999px;
-      padding: 4px 10px; font-size: 11px; color: var(--muted); cursor: pointer;
+      padding: 5px 11px; font-size: 12px; color: var(--muted); cursor: pointer;
     }
     .subcat-chip.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.18); color: var(--text); font-weight: 700; }
 
@@ -265,6 +272,7 @@
     .view { display: none; }
     .view.active { display: block; }
     .empty-tip { text-align: center; color: var(--muted); font-size: 13px; padding: 16px 0; }
+    .hint-text { font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -321,6 +329,7 @@
             <button class="pill-btn" id="showAllBtn" style="display:none;" onclick="clearSelectedDate()">看整月</button>
           </div>
         </div>
+        <div style="font-size:11px;color:var(--muted);margin:-4px 0 8px;">提示：點任一筆明細可直接切換主分類與子分類</div>
         <div id="txList"></div>
       </div>
     </div>
@@ -378,6 +387,7 @@
             <select id="recCat" onchange="syncRecSubcatOptions()">
               <option value="食">食</option><option value="衣">衣</option><option value="住">住</option>
               <option value="行">行</option><option value="育">育</option><option value="樂">樂</option>
+              <option value="其他">其他</option>
             </select>
           </div>
           <div><label>子分類</label><select id="recSubcat"></select></div>
@@ -388,7 +398,26 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span>電子發票載具匯入（自動去重）</span></div>
+        <div class="card-header"><span>雲端發票載具排程與批次匯入（自動去重）</span></div>
+        <div class="row">
+          <div><label>手機條碼（例如 /ABC1234）</label><input id="carrierCode" placeholder="/ABC1234" /></div>
+          <div><label>每日定時執行時間</label><input id="dailySyncTime" type="time" value="21:30" /></div>
+        </div>
+        <div class="row">
+          <div><label>發票驗證碼 / 排程狀態</label><input id="carrierVerify" placeholder="選填：載具驗證碼或備註" /></div>
+          <div>
+            <label>每日自動同步開關</label>
+            <select id="dailySyncEnabled">
+              <option value="on">已啟用（每日定時提醒/同步）</option>
+              <option value="off">已暫停</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-secondary" style="margin-bottom:10px;" onclick="saveCarrierSchedule()">儲存載具與每日定時設定</button>
+        <div class="hint-text" id="carrierScheduleStatus" style="margin-bottom:10px;">尚未設定每日定時發票同步排程</div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;" />
+
         <div class="row">
           <div><label>發票號碼</label><input id="invNo" placeholder="AB-12345678" /></div>
           <div><label>金額</label><input id="invAmt" type="number" step="0.01" placeholder="150" /></div>
@@ -401,11 +430,17 @@
           <label>品項摘要（選填）</label>
           <input id="invItems" placeholder="例如：鮮乳, 燕麥片" />
         </div>
-        <button class="btn-primary" onclick="importInvoice()">匯入發票並比對去重</button>
+        <button class="btn-primary" style="margin-bottom:10px;" onclick="importInvoice()">匯入單筆發票並比對去重</button>
+
+        <div>
+          <label>多筆發票批次貼上（每行一筆：發票號碼,日期,金額,商家,品項）</label>
+          <textarea id="batchInvInput" placeholder="CD-87654321,2026-12-01,120,7-ELEVEN,御飯糰,拿鐵&#10;EF-11223344,2026-12-01,280,全聯,吐司"></textarea>
+        </div>
+        <button class="btn-secondary" style="margin-top:6px;" onclick="importBatchInvoices()">批次匯入多筆發票並去重</button>
       </div>
 
       <div class="card">
-        <div class="card-header"><span>Supabase 雲端金鑰與備份</span></div>
+        <div class="card-header"><span>Supabase 雲端金鑰、備份與清空</span></div>
         <div style="margin-bottom:8px;">
           <label>Publishable / Anon Key（sb_publishable_... 或 eyJ...）</label>
           <input id="sbKeyInput" type="password" placeholder="貼上你的 Supabase 公開金鑰" />
@@ -413,6 +448,9 @@
         <div class="row">
           <button class="btn-primary" onclick="saveSupabaseKey()">儲存並立即雲端同步</button>
           <button class="btn-secondary" onclick="exportCSV()">匯出 CSV 備份</button>
+        </div>
+        <div style="margin-top:8px;">
+          <button class="btn-danger" onclick="clearAllTransactions()">一次清空所有紀錄（本機＋雲端）</button>
         </div>
       </div>
     </div>
@@ -432,13 +470,13 @@
     </button>
   </div>
 
-  <!-- Bottom Sheet: Add Transaction -->
+  <!-- Bottom Sheet 1: Add Transaction -->
   <div class="modal-backdrop" id="sheetModal" onclick="if(event.target===this) closeSheet()">
     <div class="sheet">
       <div class="sheet-top">
         <div class="seg" id="typeSeg">
           <button type="button" class="active" data-type="expense" onclick="setTxType('expense')">支出</button>
-          <button type="button" data-type="income" onclick="setTxType('income')">收入</button>
+          <button type="button" class="active" style="background:none;" data-type="income" onclick="setTxType('income')">收入</button>
           <button type="button" data-type="bank" onclick="setTxType('bank')">銀行</button>
           <button type="button" data-type="debt" onclick="setTxType('debt')">負債</button>
         </div>
@@ -486,15 +524,38 @@
     </div>
   </div>
 
+  <!-- Bottom Sheet 2: Edit Existing Transaction Category -->
+  <div class="modal-backdrop" id="editModal" onclick="if(event.target===this) closeEditModal()">
+    <div class="sheet">
+      <div class="sheet-top">
+        <div style="font-size:15px;font-weight:700;" id="editModalTitle">修改分類與商家</div>
+        <button class="close-x" onclick="closeEditModal()">✕</button>
+      </div>
+
+      <label>選擇主分類</label>
+      <div class="cat-grid" id="editCatGrid"></div>
+
+      <label>選擇子分類</label>
+      <div class="subcat-wrap" id="editSubcatGrid"></div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <div><label>商家 / 備註</label><input id="editMerchant" placeholder="輸入商家或備註" /></div>
+        <div><label>金額</label><input id="editAmount" type="number" step="0.01" /></div>
+      </div>
+
+      <button class="btn-primary" id="saveEditBtn" onclick="saveEditedTx()">儲存變更並同步雲端</button>
+    </div>
+  </div>
+
   <script>
     const SUPABASE_URL = "https://gqgihtbzwtiddkqkbmlq.supabase.co";
-    // 可直接在此填入 sb_publishable_... 金鑰，或從網頁「資產」頁籤最下方貼上儲存
     const DEFAULT_SUPABASE_KEY = "";
 
     const STORAGE_KEY = "eason_smart_ledger_v2";
     const BUDGET_KEY = "eason_smart_ledger_budget";
     const REC_KEY = "eason_smart_ledger_recurring";
     const SB_KEY_STORAGE = "eason_smart_ledger_sb_key";
+    const CARRIER_KEY = "eason_smart_ledger_carrier_cfg";
 
     const CATS = [
       { name: "食", icon: "🍜", color: "#fb7185", subs: ["早餐", "午餐", "晚餐", "飲料/咖啡", "外食/超商", "其他"] },
@@ -503,6 +564,7 @@
       { name: "行", icon: "🚗", color: "#fbbf24", subs: ["加油", "停車費", "大眾運輸", "保養/維修", "其他"] },
       { name: "育", icon: "📚", color: "#34d399", subs: ["書籍/文具", "課程/進修", "訂閱/軟體", "其他"] },
       { name: "樂", icon: "🎮", color: "#f472b6", subs: ["旅遊/住宿", "娛樂/遊戲", "聚餐/約會", "影音訂閱", "其他"] },
+      { name: "其他", icon: "🧾", color: "#94a3b8", subs: ["待分類", "雜支", "醫療/保健", "保險", "其他"] },
       { name: "銀行", icon: "🏦", color: "#22c55e", subs: ["活存/薪轉", "定存/投資", "轉帳", "其他"] },
       { name: "負債", icon: "💳", color: "#f97316", subs: ["信用卡帳單", "貸款本金", "分期", "其他"] }
     ];
@@ -517,25 +579,32 @@
     let currentSubcategory = "午餐";
     let expr = "";
 
+    let editingId = null;
+    let editCat = "食";
+    let editSubcat = "午餐";
+
     let monthlyBudget = Number(localStorage.getItem(BUDGET_KEY) || 30000);
     let recurringRules = JSON.parse(localStorage.getItem(REC_KEY) || "[]");
     let sbKey = localStorage.getItem(SB_KEY_STORAGE) || DEFAULT_SUPABASE_KEY;
+    let carrierCfg = JSON.parse(localStorage.getItem(CARRIER_KEY) || '{"code":"","verify":"","time":"21:30","enabled":"on","lastRun":""}');
 
     function pad(n) { return String(n).padStart(2, "0"); }
     function toYMD(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
-    function getCatMeta(name) { return CATS.find(c => c.name === name) || { name, icon: "🧾", color: "#94a3b8", subs: ["一般"] }; }
+    function getCatMeta(name) { return CATS.find(c => c.name === name) || { name: name || "其他", icon: "🧾", color: "#94a3b8", subs: ["待分類", "其他"] }; }
 
     let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").map(r => {
       if (!r.dateStr) {
         const p = r.isoDate ? new Date(r.isoDate) : new Date(r.id || Date.now());
         r.dateStr = isNaN(p) ? toYMD(new Date()) : toYMD(p);
       }
-      if (!r.subcategory) r.subcategory = getCatMeta(r.category).subs[0] || "一般";
+      if (!r.category) r.category = "其他";
+      if (!r.subcategory) r.subcategory = getCatMeta(r.category).subs[0] || "待分類";
       return r;
     });
 
     function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
     function persistRecurring() { localStorage.setItem(REC_KEY, JSON.stringify(recurringRules)); }
+    function persistCarrierCfg() { localStorage.setItem(CARRIER_KEY, JSON.stringify(carrierCfg)); }
 
     function sbHeaders() {
       return {
@@ -564,8 +633,8 @@
           invoiceNumber: row.invoice_number,
           dateStr: row.date_str,
           type: row.tx_type || "expense",
-          category: row.category || "食",
-          subcategory: row.subcategory || "其他",
+          category: row.category || "其他",
+          subcategory: row.subcategory || getCatMeta(row.category || "其他").subs[0],
           merchant: row.merchant,
           account: row.account || "一般帳戶",
           amount: Number(row.amount),
@@ -601,6 +670,127 @@
       });
       if (!res.ok) throw new Error(await res.text());
       return await res.json();
+    }
+
+    function renderCarrierScheduleStatus() {
+      const el = document.getElementById("carrierScheduleStatus");
+      if (!el) return;
+      const codeTxt = carrierCfg.code ? `載具：${carrierCfg.code}` : "尚未填寫載具條碼";
+      const stateTxt = carrierCfg.enabled === "on" ? `每日 ${carrierCfg.time || "21:30"} 自動同步` : "已暫停";
+      const lastTxt = carrierCfg.lastRun ? `・上次執行：${carrierCfg.lastRun}` : "";
+      el.textContent = `${codeTxt}・${stateTxt}${lastTxt}`;
+    }
+
+    function saveCarrierSchedule() {
+      carrierCfg.code = document.getElementById("carrierCode").value.trim().toUpperCase();
+      carrierCfg.verify = document.getElementById("carrierVerify").value.trim();
+      carrierCfg.time = document.getElementById("dailySyncTime").value || "21:30";
+      carrierCfg.enabled = document.getElementById("dailySyncEnabled").value;
+      persistCarrierCfg();
+      renderCarrierScheduleStatus();
+      alert(`已儲存發票載具設定（每日 ${carrierCfg.time}）。請記得在 iPhone「捷徑 > 自動化」設同時間每天執行一次，把抓到的發票貼入批次匯入或呼叫 upsert_einvoice_tx。`);
+    }
+
+    function checkDailyCarrierReminder() {
+      if (carrierCfg.enabled !== "on" || !carrierCfg.code) return;
+      const nowD = new Date();
+      const todayStr = toYMD(nowD);
+      const curHM = `${pad(nowD.getHours())}:${pad(nowD.getMinutes())}`;
+      const targetHM = carrierCfg.time || "21:30";
+      if (curHM >= targetHM && carrierCfg.lastRun !== todayStr) {
+        carrierCfg.lastRun = todayStr;
+        persistCarrierCfg();
+        renderCarrierScheduleStatus();
+      }
+    }
+
+    function openEditModal(id) {
+      const target = records.find(r => r.id === id);
+      if (!target) return;
+      editingId = id;
+      editCat = target.category || "其他";
+      const subs = getCatMeta(editCat).subs;
+      editSubcat = subs.includes(target.subcategory) ? target.subcategory : subs[0];
+
+      document.getElementById("editModalTitle").textContent = `修改分類（${target.dateStr}）`;
+      document.getElementById("editMerchant").value = target.merchant || "";
+      document.getElementById("editAmount").value = target.amount;
+      renderEditGrids();
+      document.getElementById("editModal").classList.add("open");
+    }
+
+    function closeEditModal() {
+      editingId = null;
+      document.getElementById("editModal").classList.remove("open");
+    }
+
+    function pickEditCat(name) {
+      editCat = name;
+      editSubcat = getCatMeta(name).subs[0] || "待分類";
+      renderEditGrids();
+    }
+
+    function pickEditSubcat(sub) {
+      editSubcat = sub;
+      renderEditGrids();
+    }
+
+    function renderEditGrids() {
+      document.getElementById("editCatGrid").innerHTML = CATS.map(c => `
+        <button type="button" class="cat-chip ${c.name === editCat ? "active" : ""}" onclick="pickEditCat('${c.name}')">
+          <span>${c.icon}</span>${c.name}
+        </button>
+      `).join("");
+
+      const subs = getCatMeta(editCat).subs;
+      document.getElementById("editSubcatGrid").innerHTML = subs.map(s => `
+        <button type="button" class="subcat-chip ${s === editSubcat ? "active" : ""}" onclick="pickEditSubcat('${s}')">${s}</button>
+      `).join("");
+    }
+
+    async function saveEditedTx() {
+      const target = records.find(r => r.id === editingId);
+      if (!target) return closeEditModal();
+
+      const newMerchant = document.getElementById("editMerchant").value.trim() || editSubcat || editCat;
+      const rawAmt = parseFloat(document.getElementById("editAmount").value);
+      const newAmount = !isNaN(rawAmt) && rawAmt >= 0 ? Math.abs(rawAmt) : target.amount;
+      const newType = editCat === "銀行" ? "bank" : editCat === "負債" ? "debt" : (target.type === "income" ? "income" : "expense");
+
+      target.category = editCat;
+      target.subcategory = editSubcat;
+      target.merchant = newMerchant;
+      target.amount = newAmount;
+      target.type = newType;
+      persistLocal();
+
+      const btn = document.getElementById("saveEditBtn");
+      btn.textContent = "儲存中...";
+      btn.disabled = true;
+
+      if (sbKey && target.cloudId) {
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions?id=eq.${target.cloudId}`, {
+            method: "PATCH",
+            headers: sbHeaders(),
+            body: JSON.stringify({
+              category: editCat,
+              subcategory: editSubcat,
+              merchant: newMerchant,
+              amount: newAmount,
+              tx_type: newType
+            })
+          });
+          if (!res.ok) throw new Error(await res.text());
+        } catch (e) {
+          alert(`雲端更新失敗（已先儲存在手機本機）：${e.message}`);
+        }
+      }
+
+      btn.textContent = "儲存變更並同步雲端";
+      btn.disabled = false;
+      closeEditModal();
+      renderAll();
     }
 
     function applyRecurringForViewMonth() {
@@ -835,6 +1025,30 @@
       }
     }
 
+    async function clearAllTransactions() {
+      if (!confirm("確定要「一次清空所有紀錄」嗎？此動作會同時清除手機本機與 Supabase 雲端上的所有帳目。")) return;
+      if (!confirm("再次確認：真的要全部清空、無法復原？")) return;
+
+      records = [];
+      persistLocal();
+      renderAll();
+
+      if (sbKey) {
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions?id=gt.0`, {
+            method: "DELETE",
+            headers: { "apikey": sbKey, "Authorization": `Bearer ${sbKey}` }
+          });
+          if (!res.ok) throw new Error(await res.text());
+          alert("已一次清空本機與雲端所有紀錄！");
+        } catch (e) {
+          alert(`本機已清空，但雲端清空失敗：${e.message}`);
+        }
+      } else {
+        alert("已清空本機所有紀錄！");
+      }
+    }
+
     function saveBudget() {
       const v = Number(document.getElementById("budgetInput").value);
       if (isNaN(v) || v < 0) return alert("請輸入有效的預算金額");
@@ -872,47 +1086,82 @@
       renderAll();
     }
 
+    async function upsertSingleInvoice({ invNo, amt, merchant, dateStr, itemsText }) {
+      if (sbKey) {
+        return await pushInvoiceToCloud({
+          p_invoice_number: invNo,
+          p_amount: amt,
+          p_merchant: merchant,
+          p_date_str: dateStr,
+          p_category: "其他",
+          p_subcategory: "待分類",
+          p_items_text: itemsText
+        });
+      }
+      const existing = records.find(r => r.invoiceNumber === invNo);
+      if (existing) {
+        existing.merchant = merchant;
+        existing.itemsText = itemsText;
+        return { status: "deduplicated_local" };
+      }
+      records.unshift({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        dateStr, type: "expense", category: "其他", subcategory: "待分類",
+        merchant, account: "發票載具", amount: amt, invoiceNumber: invNo, itemsText, source: "EINVOICE", cardReconciled: false
+      });
+      persistLocal();
+      return { status: "created_local" };
+    }
+
     async function importInvoice() {
-      const invNo = document.getElementById("invNo").value.trim();
+      const invNo = document.getElementById("invNo").value.trim().toUpperCase();
       const amt = Math.abs(parseFloat(document.getElementById("invAmt").value || "0"));
       const merchant = document.getElementById("invMerchant").value.trim() || "雲端發票";
       const dateStr = document.getElementById("invDate").value || toYMD(new Date());
       const itemsText = document.getElementById("invItems").value.trim();
       if (!invNo || !amt) return alert("請填寫發票號碼與金額");
 
-      if (sbKey) {
+      try {
+        const out = await upsertSingleInvoice({ invNo, amt, merchant, dateStr, itemsText });
+        ["invNo", "invAmt", "invMerchant", "invItems"].forEach(id => document.getElementById(id).value = "");
+        if (sbKey) await syncFromCloud(false);
+        else renderAll();
+        alert(`發票同步完成（狀態：${out?.status || "ok"}）`);
+      } catch (e) {
+        alert(`發票同步失敗：${e.message}`);
+      }
+    }
+
+    async function importBatchInvoices() {
+      const raw = document.getElementById("batchInvInput").value.trim();
+      if (!raw) return alert("請先貼上至少一列發票資料");
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let okCount = 0, failCount = 0;
+
+      for (const line of lines) {
+        const parts = line.split(",").map(s => s.trim());
+        const invNo = (parts[0] || "").toUpperCase();
+        const dateStr = parts[1] || toYMD(new Date());
+        const amt = Math.abs(parseFloat(parts[2] || "0"));
+        const merchant = parts[3] || "雲端發票";
+        const itemsText = parts.slice(4).join(", ");
+        if (!invNo || !amt) { failCount++; continue; }
         try {
-          const out = await pushInvoiceToCloud({
-            p_invoice_number: invNo,
-            p_amount: amt,
-            p_merchant: merchant,
-            p_date_str: dateStr,
-            p_category: "食",
-            p_subcategory: "外食/超商",
-            p_items_text: itemsText
-          });
-          ["invNo", "invAmt", "invMerchant", "invItems"].forEach(id => document.getElementById(id).value = "");
-          await syncFromCloud(false);
-          alert(`發票同步完成（狀態：${out?.status || "ok"}）`);
-          return;
-        } catch (e) {
-          alert(`雲端發票同步失敗：${e.message}`);
+          await upsertSingleInvoice({ invNo, amt, merchant, dateStr, itemsText });
+          okCount++;
+        } catch (_) {
+          failCount++;
         }
       }
 
-      const existing = records.find(r => r.invoiceNumber === invNo);
-      if (existing) {
-        existing.merchant = merchant;
-        existing.itemsText = itemsText;
-      } else {
-        records.unshift({
-          id: Date.now(), dateStr, type: "expense", category: "食", subcategory: "外食/超商",
-          merchant, account: "發票載具", amount: amt, invoiceNumber: invNo, itemsText, source: "EINVOICE", cardReconciled: false
-        });
-      }
-      persistLocal();
-      ["invNo", "invAmt", "invMerchant", "invItems"].forEach(id => document.getElementById(id).value = "");
-      renderAll();
+      document.getElementById("batchInvInput").value = "";
+      carrierCfg.lastRun = toYMD(new Date());
+      persistCarrierCfg();
+      renderCarrierScheduleStatus();
+      if (sbKey) await syncFromCloud(false);
+      else renderAll();
+      alert(`批次發票處理完成：成功／去重 ${okCount} 筆${failCount ? `，格式略過 ${failCount} 筆` : ""}`);
     }
 
     function exportCSV() {
@@ -1003,15 +1252,15 @@
               const subLabel = r.subcategory ? `${r.category} · ${r.subcategory}` : r.category;
               return `
                 <div class="tx-item">
-                  <div class="tx-left">
+                  <div class="tx-left" onclick="openEditModal(${r.id})">
                     <div class="tx-icon">${meta.icon}</div>
                     <div style="min-width:0;">
-                      <div class="tx-title">${r.merchant}${inv}${recBadge}${cloudBadge}</div>
+                      <div class="tx-title">${r.merchant || "未命名項目"}${inv}${recBadge}${cloudBadge}</div>
                       <div class="tx-meta">${subLabel} · ${r.account}${r.itemsText ? " · " + r.itemsText : ""}</div>
                     </div>
                   </div>
                   <div class="tx-right">
-                    <div class="tx-amt" style="color:${color}">${isPos ? "+" : "-"}$${Number(r.amount).toLocaleString()}</div>
+                    <div class="tx-amt" style="color:${color}" onclick="openEditModal(${r.id})">${isPos ? "+" : "-"}$${Number(r.amount).toLocaleString()}</div>
                     <button class="tx-del" onclick="deleteTx(${r.id})">刪除</button>
                   </div>
                 </div>
@@ -1079,6 +1328,13 @@
     (async function init() {
       document.getElementById("sbKeyInput").value = sbKey;
       document.getElementById("budgetInput").value = monthlyBudget;
+      document.getElementById("carrierCode").value = carrierCfg.code || "";
+      document.getElementById("carrierVerify").value = carrierCfg.verify || "";
+      document.getElementById("dailySyncTime").value = carrierCfg.time || "21:30";
+      document.getElementById("dailySyncEnabled").value = carrierCfg.enabled || "on";
+      renderCarrierScheduleStatus();
+      checkDailyCarrierReminder();
+
       document.getElementById("invDate").value = toYMD(new Date());
       document.getElementById("txDate").value = toYMD(new Date());
       syncRecSubcatOptions();
