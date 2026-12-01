@@ -122,6 +122,7 @@
       background: var(--surface-2); color: var(--primary); margin-left: 4px;
     }
     .badge.rec { color: #fbbf24; }
+    .badge.cloud { color: #34d399; }
 
     /* Donut Chart */
     .chart-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 0 16px; }
@@ -315,7 +316,10 @@
       <div class="card">
         <div class="card-header">
           <span id="listTitle">本月明細</span>
-          <button class="pill-btn" id="showAllBtn" style="display:none;" onclick="clearSelectedDate()">看整月</button>
+          <div>
+            <button class="pill-btn" onclick="syncFromCloud(true)">雲端同步</button>
+            <button class="pill-btn" id="showAllBtn" style="display:none;" onclick="clearSelectedDate()">看整月</button>
+          </div>
         </div>
         <div id="txList"></div>
       </div>
@@ -401,12 +405,13 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span>資料備份與後端同步</span></div>
-        <div class="row">
-          <input id="apiBase" placeholder="選填：後端 API 網址 (https://...)" />
-          <button class="btn-secondary" style="flex:0 0 88px;" onclick="saveApiBase()">儲存</button>
+        <div class="card-header"><span>Supabase 雲端金鑰與備份</span></div>
+        <div style="margin-bottom:8px;">
+          <label>Publishable / Anon Key（sb_publishable_... 或 eyJ...）</label>
+          <input id="sbKeyInput" type="password" placeholder="貼上你的 Supabase 公開金鑰" />
         </div>
-        <div class="row" style="margin-top:8px;">
+        <div class="row">
+          <button class="btn-primary" onclick="saveSupabaseKey()">儲存並立即雲端同步</button>
           <button class="btn-secondary" onclick="exportCSV()">匯出 CSV 備份</button>
         </div>
       </div>
@@ -449,7 +454,7 @@
       </div>
       <div style="margin-bottom:8px;">
         <label>商家 / 備註</label>
-        <input id="merchant" placeholder="例如：午餐、永豐2506、房貸" />
+        <input id="merchant" placeholder="例如：午餐、永豐、房貸" />
       </div>
 
       <div class="expr-box" id="exprDisplay">0</div>
@@ -482,10 +487,14 @@
   </div>
 
   <script>
+    const SUPABASE_URL = "https://gqgihtbzwtiddkqkbmlq.supabase.co";
+    // 可直接在此填入 sb_publishable_... 金鑰，或從網頁「資產」頁籤最下方貼上儲存
+    const DEFAULT_SUPABASE_KEY = "";
+
     const STORAGE_KEY = "eason_smart_ledger_v2";
     const BUDGET_KEY = "eason_smart_ledger_budget";
     const REC_KEY = "eason_smart_ledger_recurring";
-    const API_KEY = "eason_smart_ledger_api";
+    const SB_KEY_STORAGE = "eason_smart_ledger_sb_key";
 
     const CATS = [
       { name: "食", icon: "🍜", color: "#fb7185", subs: ["早餐", "午餐", "晚餐", "飲料/咖啡", "外食/超商", "其他"] },
@@ -510,7 +519,7 @@
 
     let monthlyBudget = Number(localStorage.getItem(BUDGET_KEY) || 30000);
     let recurringRules = JSON.parse(localStorage.getItem(REC_KEY) || "[]");
-    let apiBase = localStorage.getItem(API_KEY) || "";
+    let sbKey = localStorage.getItem(SB_KEY_STORAGE) || DEFAULT_SUPABASE_KEY;
 
     function pad(n) { return String(n).padStart(2, "0"); }
     function toYMD(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
@@ -528,7 +537,72 @@
     function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
     function persistRecurring() { localStorage.setItem(REC_KEY, JSON.stringify(recurringRules)); }
 
-    // 自動產生固定支出（針對檢視中的年月，只產生已到扣款日且尚未產生的項目）
+    function sbHeaders() {
+      return {
+        "apikey": sbKey,
+        "Authorization": `Bearer ${sbKey}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+      };
+    }
+
+    async function syncFromCloud(showToast = false) {
+      if (!sbKey) {
+        if (showToast) alert("請先到「資產」頁籤最下方填入 Supabase 金鑰並儲存");
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions?select=*&order=date_str.desc,id.desc`, {
+          headers: { "apikey": sbKey, "Authorization": `Bearer ${sbKey}` }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        records = rows.map(row => ({
+          id: row.id,
+          cloudId: row.id,
+          txRef: row.tx_ref,
+          invoiceNumber: row.invoice_number,
+          dateStr: row.date_str,
+          type: row.tx_type || "expense",
+          category: row.category || "食",
+          subcategory: row.subcategory || "其他",
+          merchant: row.merchant,
+          account: row.account || "一般帳戶",
+          amount: Number(row.amount),
+          itemsText: row.items_text || "",
+          source: row.source || "CLOUD",
+          cardReconciled: Boolean(row.card_reconciled)
+        }));
+        persistLocal();
+        renderAll();
+        if (showToast) alert(`已同步雲端共 ${records.length} 筆紀錄`);
+      } catch (e) {
+        if (showToast) alert(`雲端同步失敗：${e.message}`);
+      }
+    }
+
+    async function pushShortcutToCloud(payload) {
+      if (!sbKey) return null;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/upsert_shortcut_tx`, {
+        method: "POST",
+        headers: sbHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return await res.json();
+    }
+
+    async function pushInvoiceToCloud(payload) {
+      if (!sbKey) return null;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/upsert_einvoice_tx`, {
+        method: "POST",
+        headers: sbHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return await res.json();
+    }
+
     function applyRecurringForViewMonth() {
       if (!recurringRules.length) return false;
       const ymPrefix = `${viewYear}-${pad(viewMonth + 1)}`;
@@ -538,9 +612,7 @@
       for (const rule of recurringRules) {
         const day = Math.min(28, Math.max(1, Number(rule.day) || 1));
         const txYMD = `${ymPrefix}-${pad(day)}`;
-        // 僅在該日期已到（小於等於今天）時自動入帳
         if (txYMD > realTodayYMD) continue;
-
         const alreadyExists = records.some(r => r.recurringId === rule.id && (r.dateStr || "").startsWith(ymPrefix));
         if (!alreadyExists) {
           records.unshift({
@@ -683,10 +755,7 @@
       renderCatGrid();
     }
 
-    function pickSubcat(sub) {
-      currentSubcategory = sub;
-      renderSubcatGrid();
-    }
+    function pickSubcat(sub) { currentSubcategory = sub; renderSubcatGrid(); }
 
     function openSheet() {
       document.getElementById("txDate").value = selectedDate || toYMD(new Date());
@@ -707,34 +776,41 @@
       const account = document.getElementById("account").value.trim() || "一般帳戶";
       const amt = Math.abs(val);
 
-      const isDup = records.some(r => {
-        if (txRef && r.txRef && r.txRef === txRef) return true;
-        return silent && r.dateStr === dateStr && Math.abs(r.amount - amt) < 0.01 && r.merchant === merchant && r.account === account;
-      });
-      if (isDup) { clearExpr(); closeSheet(); return; }
-
-      const invMatch = records.find(r => r.dateStr === dateStr && Math.abs(r.amount - amt) < 0.01 && r.invoiceNumber && !r.cardReconciled);
-      if (invMatch) {
-        invMatch.account = account;
-        invMatch.txRef = txRef || invMatch.txRef;
-        invMatch.cardReconciled = true;
-        invMatch.source = `${invMatch.source || "發票"}+通知`;
-      } else {
-        records.unshift({
-          id: Date.now(),
-          txRef: txRef || null,
-          dateStr,
-          type: currentType,
-          category: currentCategory,
-          subcategory: currentSubcategory,
-          merchant,
-          account,
-          amount: amt,
-          source: silent ? "SHORTCUT" : "MANUAL",
-          cardReconciled: true
-        });
+      if (sbKey) {
+        try {
+          await pushShortcutToCloud({
+            p_amount: amt,
+            p_merchant: merchant,
+            p_category: currentCategory,
+            p_subcategory: currentSubcategory,
+            p_tx_type: currentType,
+            p_account: account,
+            p_date_str: dateStr,
+            p_tx_ref: txRef || null
+          });
+          document.getElementById("merchant").value = "";
+          clearExpr();
+          closeSheet();
+          await syncFromCloud(false);
+          return;
+        } catch (e) {
+          if (!silent) alert(`雲端寫入失敗，已暫存本機：${e.message}`);
+        }
       }
 
+      records.unshift({
+        id: Date.now(),
+        txRef: txRef || null,
+        dateStr,
+        type: currentType,
+        category: currentCategory,
+        subcategory: currentSubcategory,
+        merchant,
+        account,
+        amount: amt,
+        source: silent ? "SHORTCUT" : "MANUAL",
+        cardReconciled: true
+      });
       persistLocal();
       document.getElementById("merchant").value = "";
       clearExpr();
@@ -742,11 +818,21 @@
       renderAll();
     }
 
-    function deleteTx(id) {
+    async function deleteTx(id) {
       if (!confirm("確定刪除這筆紀錄？")) return;
+      const target = records.find(r => r.id === id);
       records = records.filter(r => r.id !== id);
       persistLocal();
       renderAll();
+
+      if (sbKey && target && target.cloudId) {
+        try {
+          await fetch(`${SUPABASE_URL}/rest/v1/transactions?id=eq.${target.cloudId}`, {
+            method: "DELETE",
+            headers: { "apikey": sbKey, "Authorization": `Bearer ${sbKey}` }
+          });
+        } catch (_) {}
+      }
     }
 
     function saveBudget() {
@@ -786,7 +872,7 @@
       renderAll();
     }
 
-    function importInvoice() {
+    async function importInvoice() {
       const invNo = document.getElementById("invNo").value.trim();
       const amt = Math.abs(parseFloat(document.getElementById("invAmt").value || "0"));
       const merchant = document.getElementById("invMerchant").value.trim() || "雲端發票";
@@ -794,37 +880,38 @@
       const itemsText = document.getElementById("invItems").value.trim();
       if (!invNo || !amt) return alert("請填寫發票號碼與金額");
 
+      if (sbKey) {
+        try {
+          const out = await pushInvoiceToCloud({
+            p_invoice_number: invNo,
+            p_amount: amt,
+            p_merchant: merchant,
+            p_date_str: dateStr,
+            p_category: "食",
+            p_subcategory: "外食/超商",
+            p_items_text: itemsText
+          });
+          ["invNo", "invAmt", "invMerchant", "invItems"].forEach(id => document.getElementById(id).value = "");
+          await syncFromCloud(false);
+          alert(`發票同步完成（狀態：${out?.status || "ok"}）`);
+          return;
+        } catch (e) {
+          alert(`雲端發票同步失敗：${e.message}`);
+        }
+      }
+
       const existing = records.find(r => r.invoiceNumber === invNo);
       if (existing) {
         existing.merchant = merchant;
         existing.itemsText = itemsText;
       } else {
-        const dupExp = records.find(r => !r.invoiceNumber && r.type === "expense" && r.dateStr === dateStr && Math.abs(r.amount - amt) < 0.01);
-        if (dupExp) {
-          dupExp.invoiceNumber = invNo;
-          dupExp.merchant = merchant;
-          dupExp.itemsText = itemsText;
-          dupExp.source = `${dupExp.source || "消費"}+發票`;
-        } else {
-          records.unshift({
-            id: Date.now(),
-            dateStr,
-            type: "expense",
-            category: "食",
-            subcategory: "外食/超商",
-            merchant,
-            account: "發票載具",
-            amount: amt,
-            invoiceNumber: invNo,
-            itemsText,
-            source: "EINVOICE",
-            cardReconciled: false
-          });
-        }
+        records.unshift({
+          id: Date.now(), dateStr, type: "expense", category: "食", subcategory: "外食/超商",
+          merchant, account: "發票載具", amount: amt, invoiceNumber: invNo, itemsText, source: "EINVOICE", cardReconciled: false
+        });
       }
       persistLocal();
       ["invNo", "invAmt", "invMerchant", "invItems"].forEach(id => document.getElementById(id).value = "");
-      alert("已匯入發票並完成去重檢查");
       renderAll();
     }
 
@@ -838,10 +925,10 @@
       a.click();
     }
 
-    function saveApiBase() {
-      apiBase = document.getElementById("apiBase").value.trim();
-      localStorage.setItem(API_KEY, apiBase);
-      alert("已儲存後端設定");
+    async function saveSupabaseKey() {
+      sbKey = document.getElementById("sbKeyInput").value.trim();
+      localStorage.setItem(SB_KEY_STORAGE, sbKey);
+      await syncFromCloud(true);
     }
 
     function getMonthRecords() {
@@ -865,7 +952,6 @@
       document.getElementById("mInc").textContent = `$${mInc.toLocaleString()}`;
       document.getElementById("mBal").textContent = `$${(mInc - mExp).toLocaleString()}`;
 
-      // Budget bar
       const remain = monthlyBudget - mExp;
       const pct = monthlyBudget > 0 ? Math.min(100, (mExp / monthlyBudget) * 100) : 0;
       document.getElementById("budgetSummaryText").textContent = `每月預算：已用 $${mExp.toLocaleString()} / $${monthlyBudget.toLocaleString()}`;
@@ -876,7 +962,6 @@
       barEl.style.width = `${pct}%`;
       barEl.style.background = remain >= 0 ? (pct > 80 ? "var(--debt)" : "var(--primary)") : "var(--expense)";
 
-      // Calendar
       const firstDay = new Date(viewYear, viewMonth, 1).getDay();
       const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
       const todayYMD = toYMD(new Date());
@@ -893,7 +978,6 @@
       }
       document.getElementById("calGrid").innerHTML = calHtml;
 
-      // Transaction list
       const shown = selectedDate ? mRecs.filter(r => r.dateStr === selectedDate) : mRecs;
       document.getElementById("listTitle").textContent = selectedDate ? `${selectedDate} 明細` : `${viewMonth + 1}月明細（${shown.length} 筆）`;
       const grouped = {};
@@ -915,13 +999,14 @@
               const color = isPos ? "var(--income)" : r.type === "debt" ? "var(--debt)" : "var(--expense)";
               const inv = r.invoiceNumber ? `<span class="badge">${r.invoiceNumber}</span>` : "";
               const recBadge = r.source === "RECURRING" ? `<span class="badge rec">固定</span>` : "";
+              const cloudBadge = r.cloudId ? `<span class="badge cloud">雲端</span>` : "";
               const subLabel = r.subcategory ? `${r.category} · ${r.subcategory}` : r.category;
               return `
                 <div class="tx-item">
                   <div class="tx-left">
                     <div class="tx-icon">${meta.icon}</div>
                     <div style="min-width:0;">
-                      <div class="tx-title">${r.merchant}${inv}${recBadge}</div>
+                      <div class="tx-title">${r.merchant}${inv}${recBadge}${cloudBadge}</div>
                       <div class="tx-meta">${subLabel} · ${r.account}${r.itemsText ? " · " + r.itemsText : ""}</div>
                     </div>
                   </div>
@@ -936,7 +1021,6 @@
         }).join("");
       }
 
-      // Donut Chart
       const catSums = {};
       mRecs.filter(r => r.type === "expense").forEach(r => { catSums[r.category] = (catSums[r.category] || 0) + r.amount; });
       const ranked = Object.entries(catSums).sort((a, b) => b[1] - a[1]);
@@ -964,7 +1048,6 @@
         document.getElementById("chartRanks").innerHTML = `<div class="empty-tip">本月尚無支出可分析</div>`;
       }
 
-      // Recurring List in Assets tab
       const recEl = document.getElementById("recList");
       if (!recurringRules.length) {
         recEl.innerHTML = `<div class="empty-tip">尚未設定固定支出規則</div>`;
@@ -983,7 +1066,6 @@
         `).join("");
       }
 
-      // Net Worth
       let bank = 0, debt = 0;
       for (const r of records) {
         if (r.type === "bank" || r.category === "銀行" || r.type === "income") bank += r.amount;
@@ -995,31 +1077,15 @@
     }
 
     (async function init() {
-      document.getElementById("apiBase").value = apiBase;
+      document.getElementById("sbKeyInput").value = sbKey;
       document.getElementById("budgetInput").value = monthlyBudget;
       document.getElementById("invDate").value = toYMD(new Date());
       document.getElementById("txDate").value = toYMD(new Date());
       syncRecSubcatOptions();
-
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("amount")) expr = params.get("amount");
-      if (params.get("merchant")) document.getElementById("merchant").value = params.get("merchant");
-      if (params.get("category")) currentCategory = params.get("category");
-      if (params.get("subcategory")) currentSubcategory = params.get("subcategory");
-      if (params.get("type")) setTxType(params.get("type"));
-      if (params.get("account")) document.getElementById("account").value = params.get("account");
-      if (params.get("date")) document.getElementById("txDate").value = params.get("date");
-
       renderCatGrid();
       applyRecurringForViewMonth();
       renderAll();
-
-      const txRef = params.get("ref") || "";
-      if (params.get("autoSave") === "1" && expr) {
-        await saveTransaction(true, txRef);
-      } else if (expr) {
-        openSheet();
-      }
+      if (sbKey) await syncFromCloud(false);
     })();
   </script>
 </body>
