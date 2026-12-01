@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>FullScreen</key>
+      <true/>
+      <key>IsRemovable</key>
+      <true/>
+      <key>Label</key>
+      <string>智慧記帳</string>
+      <key>PayloadDescription</key>
+      <string>安裝智慧記帳本（支援加減乘除計算機、八大分類與 iOS 捷徑整合）</string>
+      <key>PayloadDisplayName</key>
+      <string>智慧記帳 Web Clip</string>
+      <key>PayloadIdentifier</key>
+      <string>com.eason.smartledger.webclip</string>
+      <key>PayloadType</key>
+      <string>com.apple.webClip.managed</string>
+      <key>PayloadUUID</key>
+      <string>6E9B2A14-4C81-4F2D-9A73-112233445566</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>Precomposed</key>
+      <true/>
+      <key>URL</key>
+      <string>https://YOUR-HOSTED-URL/index.html</string>
+    </dict>
+  </array>
+  <key>PayloadDisplayName</key>
+  <string>個人智慧記帳系統</string>
+  <key>PayloadIdentifier</key>
+  <string>com.eason.smartledger.profile</string>
+  <key>PayloadOrganization</key>
+  <string>Personal Automation</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>A1B2C3D4-E5F6-4789-8ABC-DEF012345678</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>

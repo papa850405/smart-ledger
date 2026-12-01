@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>智慧記帳本</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 520px; margin: 0 auto; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .row > * { flex: 1; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+    .expr-box {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 20px;
+      font-weight: 700;
+      text-align: right;
+      min-height: 46px;
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    button {
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #334155;
+      color: var(--text);
+    }
+    button.op { background: #0284c7; }
+    button.eq { background: var(--success); color: #052e16; }
+    button.clr { background: #475569; }
+    button.save {
+      width: 100%;
+      background: var(--accent);
+      color: #082f49;
+      padding: 13px;
+      font-size: 16px;
+    }
+    .tx-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-sub { font-size: 12px; color: var(--muted); }
+    .amt-exp { color: var(--danger); font-weight: 700; }
+    .amt-inc { color: var(--success); font-weight: 700; }
+    .shortcut-tip { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="summary">
+      <div class="stat">
+        <div class="stat-label">銀行資產</div>
+        <div class="stat-val" id="bankTotal" style="color:var(--success)">$0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">負債金額</div>
+        <div class="stat-val" id="debtTotal" style="color:var(--danger)">$0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">淨資產</div>
+        <div class="stat-val" id="netWorth" style="color:var(--accent)">$0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>收支/帳戶類型</label>
+          <select id="txType">
+            <option value="expense">支出</option>
+            <option value="income">收入</option>
+            <option value="bank">銀行存入/餘額調整</option>
+            <option value="debt">新增/調整負債</option>
+          </select>
+        </div>
+        <div>
+          <label>分類</label>
+          <select id="category">
+            <option value="食">食</option>
+            <option value="衣">衣</option>
+            <option value="住">住</option>
+            <option value="行">行</option>
+            <option value="育">育</option>
+            <option value="樂">樂</option>
+            <option value="銀行">銀行</option>
+            <option value="負債">負債</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>商家 / 項目名稱</label>
+          <input id="merchant" type="text" placeholder="例如：午餐、信用卡帳單、房貸" />
+        </div>
+        <div>
+          <label>來源 / 帳戶</label>
+          <input id="account" type="text" value="手動/載具" />
+        </div>
+      </div>
+
+      <label>計算機算式（支援 + - × ÷）</label>
+      <div class="expr-box" id="exprDisplay">0</div>
+
+      <div class="calc-grid">
+        <button type="button" class="clr" onclick="clearExpr()">C</button>
+        <button type="button" class="clr" onclick="backspace()">⌫</button>
+        <button type="button" class="op" onclick="appendToken('/')">÷</button>
+        <button type="button" class="op" onclick="appendToken('*')">×</button>
+
+        <button type="button" onclick="appendToken('7')">7</button>
+        <button type="button" onclick="appendToken('8')">8</button>
+        <button type="button" onclick="appendToken('9')">9</button>
+        <button type="button" class="op" onclick="appendToken('-')">-</button>
+
+        <button type="button" onclick="appendToken('4')">4</button>
+        <button type="button" onclick="appendToken('5')">5</button>
+        <button type="button" onclick="appendToken('6')">6</button>
+        <button type="button" class="op" onclick="appendToken('+')">+</button>
+
+        <button type="button" onclick="appendToken('1')">1</button>
+        <button type="button" onclick="appendToken('2')">2</button>
+        <button type="button" onclick="appendToken('3')">3</button>
+        <button type="button" class="eq" onclick="evalAndShow()">=</button>
+
+        <button type="button" style="grid-column: span 2;" onclick="appendToken('0')">0</button>
+        <button type="button" onclick="appendToken('.')">.</button>
+        <button type="button" class="clr" onclick="appendToken('(')">()</button>
+      </div>
+
+      <button type="button" class="save" onclick="saveTransaction()">計算並儲存紀錄</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:8px;">近期明細</div>
+      <div id="txList"></div>
+    </div>
+
+    <div class="card shortcut-tip">
+      <strong>iOS 捷徑串接格式：</strong><br/>
+      在「捷徑」中使用「打開 URL」，填入：<br/>
+      <code>https://你的網址/index.html?amount=金額&merchant=商家&category=食&type=expense&account=ApplePay</code>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "eason_smart_ledger_v1";
+    let expr = "";
+    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    // 安全算式解析器（Shunting-yard + RPN，不使用 eval）
+    function safeCalc(raw) {
+      const cleaned = String(raw || "").replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");
+      if (!cleaned) return 0;
+      if (!/^[0-9+\-*/().]+$/.test(cleaned)) throw new Error("無效字元");
+
+      const tokens = [];
+      let numBuf = "";
+      for (let i = 0; i < cleaned.length; i++) {
+        const ch = cleaned[i];
+        if (/[0-9.]/.test(ch)) {
+          numBuf += ch;
+        } else {
+          if (numBuf) {
+            tokens.push(parseFloat(numBuf));
+            numBuf = "";
+          }
+          // 處理負號（開頭或左括號/運算子後）
+          if (ch === "-" && (i === 0 || "+-*/(".includes(cleaned[i - 1]))) {
+            tokens.push("u-");
+          } else {
+            tokens.push(ch);
+          }
+        }
+      }
+      if (numBuf) tokens.push(parseFloat(numBuf));
+
+      const prec = { "u-": 3, "*": 2, "/": 2, "+": 1, "-": 1 };
+      const rightAssoc = { "u-": true };
+      const output = [];
+      const ops = [];
+
+      for (const t of tokens) {
+        if (typeof t === "number") {
+          output.push(t);
+        } else if (t === "(") {
+          ops.push(t);
+        } else if (t === ")") {
+          while (ops.length && ops[ops.length - 1] !== "(") output.push(ops.pop());
+          if (!ops.length) throw new Error("括號不匹配");
+          ops.pop();
+        } else {
+          while (ops.length && ops[ops.length - 1] !== "(") {
+            const top = ops[ops.length - 1];
+            if (prec[top] > prec[t] || (prec[top] === prec[t] && !rightAssoc[t])) {
+              output.push(ops.pop());
+            } else break;
+          }
+          ops.push(t);
+        }
+      }
+      while (ops.length) {
+        const top = ops.pop();
+        if (top === "(") throw new Error("括號不匹配");
+        output.push(top);
+      }
+
+      const stack = [];
+      for (const item of output) {
+        if (typeof item === "number") {
+          stack.push(item);
+        } else if (item === "u-") {
+          stack.push(-stack.pop());
+        } else {
+          const b = stack.pop();
+          const a = stack.pop();
+          if (item === "+") stack.push(a + b);
+          if (item === "-") stack.push(a - b);
+          if (item === "*") stack.push(a * b);
+          if (item === "/") {
+            if (b === 0) throw new Error("除數不可為 0");
+            stack.push(a / b);
+          }
+        }
+      }
+      const res = stack[0];
+      if (!Number.isFinite(res)) throw new Error("計算錯誤");
+      return Math.round(res * 100) / 100;
+    }
+
+    function updateExprDisplay() {
+      document.getElementById("exprDisplay").textContent = expr || "0";
+    }
+
+    function appendToken(tok) {
+      if (tok === "()") {
+        const openCount = (expr.match(/\(/g) || []).length;
+        const closeCount = (expr.match(/\)/g) || []).length;
+        expr += openCount > closeCount ? ")" : "(";
+      } else {
+        expr += tok;
+      }
+      updateExprDisplay();
+    }
+
+    function backspace() {
+      expr = expr.slice(0, -1);
+      updateExprDisplay();
+    }
+
+    function clearExpr() {
+      expr = "";
+      updateExprDisplay();
+    }
+
+    function evalAndShow() {
+      try {
+        const val = safeCalc(expr);
+        expr = String(val);
+        updateExprDisplay();
+        return val;
+      } catch (e) {
+        alert(e.message);
+        return null;
+      }
+    }
+
+    function saveTransaction() {
+      const val = evalAndShow();
+      if (val === null || val === 0) return alert("請輸入有效金額或算式");
+
+      const type = document.getElementById("txType").value;
+      const category = document.getElementById("category").value;
+      const merchant = document.getElementById("merchant").value.trim() || category;
+      const account = document.getElementById("account").value.trim() || "一般帳戶";
+
+      const item = {
+        id: Date.now(),
+        date: new Date().toLocaleString("zh-TW", { hour12: false }),
+        type,
+        category,
+        merchant,
+        account,
+        amount: Math.abs(val)
+      };
+
+      records.unshift(item);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      document.getElementById("merchant").value = "";
+      clearExpr();
+      render();
+    }
+
+    function render() {
+      let bank = 0, debt = 0, inc = 0, exp = 0;
+      for (const r of records) {
+        if (r.type === "bank" || r.category === "銀行") bank += r.amount;
+        else if (r.type === "debt" || r.category === "負債") debt += r.amount;
+        else if (r.type === "income") { inc += r.amount; bank += r.amount; }
+        else { exp += r.amount; }
+      }
+      const net = bank - debt;
+      document.getElementById("bankTotal").textContent = `$${bank.toLocaleString()}`;
+      document.getElementById("debtTotal").textContent = `$${debt.toLocaleString()}`;
+      document.getElementById("netWorth").textContent = `$${net.toLocaleString()}`;
+
+      const listEl = document.getElementById("txList");
+      listEl.innerHTML = records.slice(0, 20).map(r => {
+        const isPos = r.type === "income" || r.type === "bank";
+        return `
+          <div class="tx-item">
+            <div>
+              <div><strong>[${r.category}]</strong> ${r.merchant}</div>
+              <div class="tx-sub">${r.account} · ${r.date}</div>
+            </div>
+            <div class="${isPos ? "amt-inc" : "amt-exp"}">
+              ${isPos ? "+" : "-"}$${r.amount.toLocaleString()}
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="tx-sub">尚無記帳紀錄</div>`;
+    }
+
+    // 支援 iOS 捷徑透過 URL Query 帶入資料
+    (function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("amount")) expr = params.get("amount");
+      if (params.get("merchant")) document.getElementById("merchant").value = params.get("merchant");
+      if (params.get("category")) document.getElementById("category").value = params.get("category");
+      if (params.get("type")) document.getElementById("txType").value = params.get("type");
+      if (params.get("account")) document.getElementById("account").value = params.get("account");
+      updateExprDisplay();
+      render();
+    })();
+  </script>
+</body>
+</html>
